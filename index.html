@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexDash — Dashboard</title>
+  <link rel="stylesheet" href="assets/css/themes.css" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <!-- Apply saved theme ASAP to avoid flash -->
+  <script>
+    (function () {
+      const t = localStorage.getItem('nexdash-theme');
+      if (t && t !== 'default') document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    /* ---- Mini Sparkline bars ---- */
+    .sparkline { display:flex; align-items:flex-end; gap:3px; height:36px; }
+    .spark-bar {
+      flex:1; border-radius:3px 3px 0 0;
+      background: var(--accent);
+      opacity:0.5;
+      transition: opacity 0.2s;
+      min-width:4px;
+    }
+    .spark-bar:last-child { opacity:1; }
+    .spark-bar:hover { opacity:1; }
+
+    /* ---- Activity feed ---- */
+    .activity-item {
+      display:flex; align-items:flex-start; gap:12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .activity-item:last-child { border-bottom:none; padding-bottom:0; }
+    .activity-dot {
+      width:36px; height:36px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.85rem; flex-shrink:0; margin-top:2px;
+    }
+    .activity-body { flex:1; min-width:0; }
+    .activity-title { font-size:0.85rem; color:var(--text-primary); font-weight:500; }
+    .activity-title span { color:var(--accent); font-weight:600; }
+    .activity-time { font-size:0.72rem; color:var(--text-muted); margin-top:2px; }
+
+    /* ---- Quick stats list ---- */
+    .quick-stat-row {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:11px 0;
+      border-bottom:1px solid var(--border);
+    }
+    .quick-stat-row:last-child { border-bottom:none; padding-bottom:0; }
+    .quick-stat-left { display:flex; align-items:center; gap:10px; }
+    .quick-stat-icon {
+      width:32px; height:32px; border-radius:8px;
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.8rem; flex-shrink:0;
+    }
+    .quick-stat-label { font-size:0.83rem; color:var(--text-secondary); font-weight:500; }
+    .quick-stat-sub { font-size:0.72rem; color:var(--text-muted); }
+    .quick-stat-value { font-size:0.88rem; font-weight:700; color:var(--text-primary); text-align:right; }
+    .quick-stat-pct { font-size:0.72rem; color:var(--text-muted); text-align:right; }
+
+    /* ---- Top products ---- */
+    .product-row {
+      display:flex; align-items:center; gap:12px;
+      padding:10px 0; border-bottom:1px solid var(--border);
+    }
+    .product-row:last-child { border-bottom:none; padding-bottom:0; }
+    .product-rank {
+      width:24px; font-size:0.75rem; font-weight:700;
+      color:var(--text-muted); text-align:center; flex-shrink:0;
+    }
+    .product-img {
+      width:38px; height:38px; border-radius:8px;
+      background:var(--accent-soft); display:flex;
+      align-items:center; justify-content:center;
+      font-size:1.1rem; flex-shrink:0;
+    }
+    .product-name { font-size:0.83rem; color:var(--text-primary); font-weight:500; }
+    .product-cat { font-size:0.72rem; color:var(--text-muted); }
+    .product-rev { margin-left:auto; text-align:right; }
+    .product-rev-val { font-size:0.88rem; font-weight:700; color:var(--text-primary); }
+    .product-rev-bar { height:3px; border-radius:2px; background:var(--accent); margin-top:4px; }
+
+    /* ---- Chart container ---- */
+    .chart-box { position:relative; }
+    .chart-box canvas { max-width:100%; }
+
+    /* ---- Welcome banner ---- */
+    .welcome-banner {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2, var(--accent-hover)));
+      border-radius: var(--radius-lg);
+      padding: 24px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      position: relative;
+    }
+    .welcome-banner::before {
+      content:'';
+      position:absolute; right:-40px; top:-40px;
+      width:180px; height:180px;
+      border-radius:50%;
+      background:rgba(255,255,255,0.08);
+    }
+    .welcome-banner::after {
+      content:'';
+      position:absolute; right:60px; bottom:-60px;
+      width:140px; height:140px;
+      border-radius:50%;
+      background:rgba(255,255,255,0.05);
+    }
+    .welcome-text h2 {
+      font-size:1.25rem; font-weight:700; color:#fff;
+      letter-spacing:-0.02em;
+    }
+    .welcome-text p { font-size:0.85rem; color:rgba(255,255,255,0.75); margin-top:4px; }
+    .welcome-actions { display:flex; gap:10px; flex-shrink:0; position:relative; z-index:1; }
+    .btn-white {
+      background:#fff; color:var(--accent); border:none;
+      font-weight:700; font-size:0.82rem;
+    }
+    .btn-white:hover { background:rgba(255,255,255,0.9); transform:translateY(-1px); }
+    .btn-outline-white {
+      background:rgba(255,255,255,0.15); color:#fff;
+      border:1px solid rgba(255,255,255,0.35);
+      font-weight:600; font-size:0.82rem;
+    }
+    .btn-outline-white:hover { background:rgba(255,255,255,0.25); }
+
+    @media(max-width:640px) {
+      .welcome-banner { flex-direction:column; align-items:flex-start; padding:18px; }
+      .welcome-actions { width:100%; }
+      .welcome-actions .btn { flex:1; justify-content:center; }
+    }
+
+    /* ---- Dropdown menu ---- */
+    .dropdown-wrapper { position:relative; }
+    .dropdown-menu {
+      position:absolute; top:calc(100% + 8px); right:0;
+      background:var(--bg-card); border:1px solid var(--border);
+      border-radius:var(--radius); padding:6px;
+      min-width:160px; box-shadow:var(--shadow);
+      opacity:0; visibility:hidden; transform:translateY(-6px);
+      transition:var(--transition); z-index:500;
+    }
+    .dropdown-menu.open { opacity:1; visibility:visible; transform:translateY(0); }
+    .dropdown-item {
+      display:flex; align-items:center; gap:8px;
+      padding:8px 12px; border-radius:6px;
+      font-size:0.83rem; color:var(--text-secondary);
+      cursor:pointer; transition:var(--transition);
+      text-decoration:none;
+    }
+    .dropdown-item:hover { background:var(--bg-hover); color:var(--text-primary); }
+    .dropdown-divider { height:1px; background:var(--border); margin:4px 0; }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">N</div>
+      <div class="logo-text">Nex<span>Dash</span></div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <a class="nav-item active" href="index.html">
+        <span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>
+        Dashboard
+      </a>
+      <a class="nav-item" href="charts.html">
+        <span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>
+        Charts
+      </a>
+      <a class="nav-item" href="tables.html">
+        <span class="nav-icon"><i class="fa-solid fa-table"></i></span>
+        Tables
+      </a>
+
+      <div class="nav-section-label">Pages</div>
+      <a class="nav-item" href="profile.html">
+        <span class="nav-icon"><i class="fa-solid fa-user"></i></span>
+        Profile
+      </a>
+      <a class="nav-item" href="settings.html">
+        <span class="nav-icon"><i class="fa-solid fa-gear"></i></span>
+        Settings
+      </a>
+
+      <div class="nav-section-label">Auth</div>
+      <a class="nav-item" href="login.html">
+        <span class="nav-icon"><i class="fa-solid fa-right-to-bracket"></i></span>
+        Login
+      </a>
+      <a class="nav-item" href="register.html">
+        <span class="nav-icon"><i class="fa-solid fa-user-plus"></i></span>
+        Register
+      </a>
+      <a class="nav-item" href="404.html">
+        <span class="nav-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
+        404 Page
+      </a>
+
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" href="#">
+        <span class="nav-icon"><i class="fa-solid fa-bell"></i></span>
+        Notifications
+        <span class="nav-badge">4</span>
+      </a>
+      <a class="nav-item" href="#">
+        <span class="nav-icon"><i class="fa-solid fa-circle-question"></i></span>
+        Help
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar">AD</div>
+        <div class="user-info">
+          <div class="user-name">Alex Dawson</div>
+          <div class="user-role">Administrator</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Sidebar overlay (mobile) -->
+  <div class="sidebar-overlay"></div>
+
+  <!-- ===================== MAIN ===================== -->
+  <div class="main-content">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" aria-label="Toggle sidebar">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <span class="topbar-title">Dashboard</span>
+        <div class="search-bar">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" placeholder="Search anything… (Ctrl+K)" />
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn" data-tooltip="Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span class="badge"></span>
+        </button>
+        <button class="topbar-btn" data-tooltip="Messages">
+          <i class="fa-solid fa-envelope"></i>
+        </button>
+        <button class="theme-btn" data-action="toggle-theme">
+          <i class="fa-solid fa-palette"></i>
+          <span class="theme-btn-label">Theme</span>
+        </button>
+        <div class="dropdown-wrapper">
+          <button class="topbar-btn" data-dropdown="user-menu" data-tooltip="Account">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:0.72rem;">AD</div>
+          </button>
+          <div class="dropdown-menu" id="user-menu">
+            <a class="dropdown-item" href="profile.html"><i class="fa-solid fa-user"></i> Profile</a>
+            <a class="dropdown-item" href="settings.html"><i class="fa-solid fa-gear"></i> Settings</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="login.html" style="color:var(--danger)"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- PAGE CONTENT -->
+    <main class="page-content">
+
+      <!-- Welcome Banner -->
+      <div class="welcome-banner animate-on-scroll">
+        <div class="welcome-text">
+          <h2>👋 Welcome back, Alex!</h2>
+          <p>Here's what's happening with your projects today — Thursday, April 2026.</p>
+        </div>
+        <div class="welcome-actions">
+          <button class="btn btn-white" onclick="NexDash.showToast('Report generated!', 'success')">
+            <i class="fa-solid fa-download"></i> Export Report
+          </button>
+          <button class="btn btn-outline-white">
+            <i class="fa-solid fa-plus"></i> New Project
+          </button>
+        </div>
+      </div>
+
+      <!-- STAT CARDS -->
+      <div class="grid-cols-4 mb-6">
+        <div class="stat-card animate-on-scroll">
+          <div class="stat-card-top">
+            <div class="stat-icon"><i class="fa-solid fa-dollar-sign"></i></div>
+            <div class="stat-trend up"><i class="fa-solid fa-arrow-trend-up"></i> 12.5%</div>
+          </div>
+          <div>
+            <div class="stat-value" data-count="84320" data-prefix="$">$0</div>
+            <div class="stat-label">Total Revenue</div>
+          </div>
+          <div class="sparkline" id="spark1"></div>
+        </div>
+
+        <div class="stat-card animate-on-scroll">
+          <div class="stat-card-top">
+            <div class="stat-icon" style="background:rgba(16,185,129,0.12);color:var(--success)">
+              <i class="fa-solid fa-users"></i>
+            </div>
+            <div class="stat-trend up"><i class="fa-solid fa-arrow-trend-up"></i> 8.1%</div>
+          </div>
+          <div>
+            <div class="stat-value" data-count="12847">0</div>
+            <div class="stat-label">Total Users</div>
+          </div>
+          <div class="sparkline" id="spark2"></div>
+        </div>
+
+        <div class="stat-card animate-on-scroll">
+          <div class="stat-card-top">
+            <div class="stat-icon" style="background:rgba(245,158,11,0.12);color:var(--warning)">
+              <i class="fa-solid fa-cart-shopping"></i>
+            </div>
+            <div class="stat-trend down"><i class="fa-solid fa-arrow-trend-down"></i> 2.4%</div>
+          </div>
+          <div>
+            <div class="stat-value" data-count="3924">0</div>
+            <div class="stat-label">Total Orders</div>
+          </div>
+          <div class="sparkline" id="spark3"></div>
+        </div>
+
+        <div class="stat-card animate-on-scroll">
+          <div class="stat-card-top">
+            <div class="stat-icon" style="background:rgba(239,68,68,0.12);color:var(--danger)">
+              <i class="fa-solid fa-chart-pie"></i>
+            </div>
+            <div class="stat-trend neutral"><i class="fa-solid fa-minus"></i> 0.2%</div>
+          </div>
+          <div>
+            <div class="stat-value" data-count="68" data-suffix="%">0%</div>
+            <div class="stat-label">Conversion Rate</div>
+          </div>
+          <div class="sparkline" id="spark4"></div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW -->
+      <div class="grid-2-1 mb-6">
+
+        <!-- Revenue Chart -->
+        <div class="card animate-on-scroll">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Revenue Overview</div>
+              <div class="card-subtitle">Monthly revenue for 2024</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-sm btn-secondary" onclick="updateRevenueChart('monthly')">Monthly</button>
+              <button class="btn btn-sm btn-ghost" onclick="updateRevenueChart('weekly')">Weekly</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="revenueChart" height="120"></canvas>
+          </div>
+        </div>
+
+        <!-- Doughnut Chart -->
+        <div class="card animate-on-scroll">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Traffic Sources</div>
+              <div class="card-subtitle">This month</div>
+            </div>
+          </div>
+          <div class="chart-box" style="max-width:200px;margin:0 auto 16px;">
+            <canvas id="donutChart"></canvas>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem">
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--chart-1);display:inline-block"></span><span style="color:var(--text-secondary)">Organic</span></span>
+              <span style="color:var(--text-primary);font-weight:600">42%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem">
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--chart-2);display:inline-block"></span><span style="color:var(--text-secondary)">Social</span></span>
+              <span style="color:var(--text-primary);font-weight:600">28%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem">
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--chart-3);display:inline-block"></span><span style="color:var(--text-secondary)">Referral</span></span>
+              <span style="color:var(--text-primary);font-weight:600">18%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem">
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--chart-4);display:inline-block"></span><span style="color:var(--text-secondary)">Direct</span></span>
+              <span style="color:var(--text-primary);font-weight:600">12%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM ROW -->
+      <div class="grid-cols-3 mb-6">
+
+        <!-- Recent Activity -->
+        <div class="card animate-on-scroll">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Recent Activity</div>
+              <div class="card-subtitle">Latest system events</div>
+            </div>
+            <button class="btn btn-sm btn-ghost">View All</button>
+          </div>
+          <div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:rgba(59,130,246,0.12);color:var(--accent)">
+                <i class="fa-solid fa-user-plus"></i>
+              </div>
+              <div class="activity-body">
+                <div class="activity-title"><span>Sarah K.</span> joined the platform</div>
+                <div class="activity-time">2 minutes ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:rgba(16,185,129,0.12);color:var(--success)">
+                <i class="fa-solid fa-circle-check"></i>
+              </div>
+              <div class="activity-body">
+                <div class="activity-title">Order <span>#4821</span> was completed</div>
+                <div class="activity-time">18 minutes ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:rgba(245,158,11,0.12);color:var(--warning)">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+              </div>
+              <div class="activity-body">
+                <div class="activity-title">Server load spike on <span>Node-03</span></div>
+                <div class="activity-time">45 minutes ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:rgba(239,68,68,0.12);color:var(--danger)">
+                <i class="fa-solid fa-xmark"></i>
+              </div>
+              <div class="activity-body">
+                <div class="activity-title">Payment failed for <span>Order #4817</span></div>
+                <div class="activity-time">1 hour ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:rgba(6,182,212,0.12);color:var(--info)">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+              </div>
+              <div class="activity-body">
+                <div class="activity-title"><span>v2.4.1</span> deployed to production</div>
+                <div class="activity-time">3 hours ago</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="card animate-on-scroll">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Performance</div>
+              <div class="card-subtitle">Key metrics this week</div>
+            </div>
+          </div>
+          <div>
+            <div class="quick-stat-row">
+              <div class="quick-stat-left">
+                <div class="quick-stat-icon" style="background:rgba(59,130,246,0.12);color:var(--accent)">
+                  <i class="fa-solid fa-eye"></i>
+                </div>
+                <div>
+                  <div class="quick-stat-label">Page Views</div>
+                  <div class="quick-stat-sub">vs last week</div>
+                </div>
+              </div>
+              <div>
+                <div class="quick-stat-value">248,100</div>
+                <div class="quick-stat-pct" style="color:var(--success)">↑ 14.2%</div>
+              </div>
+            </div>
+            <div class="quick-stat-row">
+              <div class="quick-stat-left">
+                <div class="quick-stat-icon" style="background:rgba(16,185,129,0.12);color:var(--success)">
+                  <i class="fa-solid fa-clock"></i>
+                </div>
+                <div>
+                  <div class="quick-stat-label">Avg. Session</div>
+                  <div class="quick-stat-sub">per user</div>
+                </div>
+              </div>
+              <div>
+                <div class="quick-stat-value">4m 32s</div>
+                <div class="quick-stat-pct" style="color:var(--success)">↑ 6.8%</div>
+              </div>
+            </div>
+            <div class="quick-stat-row">
+              <div class="quick-stat-left">
+                <div class="quick-stat-icon" style="background:rgba(245,158,11,0.12);color:var(--warning)">
+                  <i class="fa-solid fa-person-walking-arrow-right"></i>
+                </div>
+                <div>
+                  <div class="quick-stat-label">Bounce Rate</div>
+                  <div class="quick-stat-sub">all pages</div>
+                </div>
+              </div>
+              <div>
+                <div class="quick-stat-value">32.4%</div>
+                <div class="quick-stat-pct" style="color:var(--danger)">↑ 1.2%</div>
+              </div>
+            </div>
+            <div class="quick-stat-row">
+              <div class="quick-stat-left">
+                <div class="quick-stat-icon" style="background:rgba(139,92,246,0.12);color:#8b5cf6">
+                  <i class="fa-solid fa-star"></i>
+                </div>
+                <div>
+                  <div class="quick-stat-label">Satisfaction</div>
+                  <div class="quick-stat-sub">NPS score</div>
+                </div>
+              </div>
+              <div>
+                <div class="quick-stat-value">4.8 / 5</div>
+                <div class="quick-stat-pct" style="color:var(--success)">↑ 0.3</div>
+              </div>
+            </div>
+            <div class="quick-stat-row">
+              <div class="quick-stat-left">
+                <div class="quick-stat-icon" style="background:rgba(239,68,68,0.12);color:var(--danger)">
+                  <i class="fa-solid fa-bug"></i>
+                </div>
+                <div>
+                  <div class="quick-stat-label">Open Issues</div>
+                  <div class="quick-stat-sub">bug tracker</div>
+                </div>
+              </div>
+              <div>
+                <div class="quick-stat-value">17</div>
+                <div class="quick-stat-pct" style="color:var(--success)">↓ 4 resolved</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Products -->
+        <div class="card animate-on-scroll">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Top Products</div>
+              <div class="card-subtitle">By revenue this month</div>
+            </div>
+          </div>
+          <div>
+            <div class="product-row">
+              <div class="product-rank">1</div>
+              <div class="product-img">🖥️</div>
+              <div style="flex:1;min-width:0">
+                <div class="product-name">Pro Monitor 4K</div>
+                <div class="product-cat">Electronics</div>
+              </div>
+              <div class="product-rev">
+                <div class="product-rev-val">$18,240</div>
+                <div class="product-rev-bar" style="width:90%"></div>
+              </div>
+            </div>
+            <div class="product-row">
+              <div class="product-rank">2</div>
+              <div class="product-img">⌨️</div>
+              <div style="flex:1;min-width:0">
+                <div class="product-name">MechKey Elite</div>
+                <div class="product-cat">Accessories</div>
+              </div>
+              <div class="product-rev">
+                <div class="product-rev-val">$12,580</div>
+                <div class="product-rev-bar" style="width:70%"></div>
+              </div>
+            </div>
+            <div class="product-row">
+              <div class="product-rank">3</div>
+              <div class="product-img">🎧</div>
+              <div style="flex:1;min-width:0">
+                <div class="product-name">Studio Headphones</div>
+                <div class="product-cat">Audio</div>
+              </div>
+              <div class="product-rev">
+                <div class="product-rev-val">$9,340</div>
+                <div class="product-rev-bar" style="width:55%"></div>
+              </div>
+            </div>
+            <div class="product-row">
+              <div class="product-rank">4</div>
+              <div class="product-img">📱</div>
+              <div style="flex:1;min-width:0">
+                <div class="product-name">Phone Stand Pro</div>
+                <div class="product-cat">Accessories</div>
+              </div>
+              <div class="product-rev">
+                <div class="product-rev-val">$6,120</div>
+                <div class="product-rev-bar" style="width:38%"></div>
+              </div>
+            </div>
+            <div class="product-row">
+              <div class="product-rank">5</div>
+              <div class="product-img">🖱️</div>
+              <div style="flex:1;min-width:0">
+                <div class="product-name">ErgoMouse X</div>
+                <div class="product-cat">Accessories</div>
+              </div>
+              <div class="product-rev">
+                <div class="product-rev-val">$4,870</div>
+                <div class="product-rev-bar" style="width:28%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- PROGRESS / SERVER STATUS ROW -->
+      <div class="grid-cols-2 mb-6">
+        <div class="card animate-on-scroll">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Goal Progress</div>
+              <div class="card-subtitle">Q2 2024 targets</div>
+            </div>
+            <span class="badge badge-primary">Q2</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:8px">
+                <span style="color:var(--text-secondary)">Revenue Target</span>
+                <span style="color:var(--text-primary);font-weight:600">$84.3k / $100k</span>
+              </div>
+              <div class="progress"><div class="progress-bar" style="width:84%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:8px">
+                <span style="color:var(--text-secondary)">New Users</span>
+                <span style="color:var(--text-primary);font-weight:600">12,847 / 15,000</span>
+              </div>
+              <div class="progress"><div class="progress-bar success" style="width:86%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:8px">
+                <span style="color:var(--text-secondary)">Orders Fulfilled</span>
+                <span style="color:var(--text-primary);font-weight:600">3,924 / 5,000</span>
+              </div>
+              <div class="progress"><div class="progress-bar warning" style="width:78%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:8px">
+                <span style="color:var(--text-secondary)">Bug Resolution</span>
+                <span style="color:var(--text-primary);font-weight:600">83 / 100</span>
+              </div>
+              <div class="progress"><div class="progress-bar danger" style="width:83%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card animate-on-scroll">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Server Status</div>
+              <div class="card-subtitle">Infrastructure health</div>
+            </div>
+            <span class="badge badge-success">● All Systems Go</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <span style="font-size:0.82rem;color:var(--text-secondary);width:80px;flex-shrink:0">CPU Load</span>
+              <div class="progress" style="flex:1"><div class="progress-bar" style="width:42%"></div></div>
+              <span style="font-size:0.8rem;font-weight:600;color:var(--text-primary);width:36px;text-align:right">42%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <span style="font-size:0.82rem;color:var(--text-secondary);width:80px;flex-shrink:0">Memory</span>
+              <div class="progress" style="flex:1"><div class="progress-bar warning" style="width:71%"></div></div>
+              <span style="font-size:0.8rem;font-weight:600;color:var(--text-primary);width:36px;text-align:right">71%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <span style="font-size:0.82rem;color:var(--text-secondary);width:80px;flex-shrink:0">Disk I/O</span>
+              <div class="progress" style="flex:1"><div class="progress-bar success" style="width:28%"></div></div>
+              <span style="font-size:0.8rem;font-weight:600;color:var(--text-primary);width:36px;text-align:right">28%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <span style="font-size:0.82rem;color:var(--text-secondary);width:80px;flex-shrink:0">Network</span>
+              <div class="progress" style="flex:1"><div class="progress-bar danger" style="width:88%"></div></div>
+              <span style="font-size:0.8rem;font-weight:600;color:var(--text-primary);width:36px;text-align:right">88%</span>
+            </div>
+            <div class="divider"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center">
+              <div>
+                <div style="font-size:1rem;font-weight:700;color:var(--success)">99.9%</div>
+                <div style="font-size:0.7rem;color:var(--text-muted)">Uptime</div>
+              </div>
+              <div>
+                <div style="font-size:1rem;font-weight:700;color:var(--text-primary)">12ms</div>
+                <div style="font-size:0.7rem;color:var(--text-muted)">Latency</div>
+              </div>
+              <div>
+                <div style="font-size:1rem;font-weight:700;color:var(--text-primary)">3</div>
+                <div style="font-size:0.7rem;color:var(--text-muted)">Regions</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div><!-- /main-content -->
+</div><!-- /layout -->
+
+<!-- ===================== THEME PICKER MODAL ===================== -->
+<div class="modal-overlay">
+  <div class="theme-picker">
+    <div class="theme-picker-title">
+      <i class="fa-solid fa-palette" style="color:var(--accent)"></i>
+      Choose a Theme
+    </div>
+    <div class="theme-grid"></div>
+    <div class="divider"></div>
+    <div style="font-size:0.72rem;color:var(--text-muted);text-align:center">
+      Theme is saved automatically across all pages
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/theme-switcher.js"></script>
+<script>
+/* ===================== SPARKLINES ===================== */
+function buildSparkline(id, data, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const max = Math.max(...data);
+  data.forEach((v, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'spark-bar';
+    bar.style.height = (v / max * 100) + '%';
+    if (color) bar.style.background = color;
+    el.appendChild(bar);
+  });
+}
+buildSparkline('spark1', [40,55,35,70,60,80,65,90,75,84]);
+buildSparkline('spark2', [30,45,60,50,70,65,80,72,85,91]);
+buildSparkline('spark3', [60,50,70,45,55,40,65,50,48,44]);
+buildSparkline('spark4', [60,62,65,63,67,66,68,67,69,68]);
+
+/* ===================== CHARTS ===================== */
+const getCSSVar = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+const monthlyData = {
+  labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  revenue: [42000,38000,51000,47000,59000,63000,58000,71000,66000,74000,80000,84320],
+  expenses:[28000,26000,32000,29000,35000,38000,34000,42000,39000,44000,47000,51000]
+};
+
+const weeklyData = {
+  labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  revenue: [11200,13400,12800,15600,14200,9800,7300],
+  expenses:[7200,8100,7600,9400,8800,5200,3900]
+};
+
+let revenueChart;
+
+function createRevenueChart(data) {
+  const ctx = document.getElementById('revenueChart').getContext('2d');
+  const accent = getCSSVar('--chart-1');
+  const accent2 = getCSSVar('--chart-2');
+  const gridColor = getCSSVar('--border');
+  const textColor = getCSSVar('--text-muted');
+
+  if (revenueChart) revenueChart.destroy();
+
+  revenueChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [
+        {
+          label: 'Revenue',
+          data: data.revenue,
+          borderColor: accent,
+          backgroundColor: accent + '18',
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: accent,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          borderWidth: 2
+        },
+        {
+          label: 'Expenses',
+          data: data.expenses,
+          borderColor: accent2,
+          backgroundColor: accent2 + '10',
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: accent2,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          borderWidth: 2,
+          borderDash: [5,3]
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: {
+          labels: { color: textColor, font: { size: 12 }, boxWidth: 12, padding: 16 }
+        },
+        tooltip: {
+          backgroundColor: getCSSVar('--bg-card'),
+          borderColor: getCSSVar('--border'),
+          borderWidth: 1,
+          titleColor: getCSSVar('--text-primary'),
+          bodyColor: getCSSVar('--text-secondary'),
+          padding: 10,
+          callbacks: {
+            label: ctx => ' $' + ctx.raw.toLocaleString()
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: gridColor + '60', drawBorder: false },
+          ticks: { color: textColor, font: { size: 11 } }
+        },
+        y: {
+          grid: { color: gridColor + '60', drawBorder: false },
+          ticks: {
+            color: textColor, font: { size: 11 },
+            callback: v => '$' + (v >= 1000 ? (v/1000).toFixed(0)+'k' : v)
+          }
+        }
+      }
+    }
+  });
+}
+
+function updateRevenueChart(type) {
+  createRevenueChart(type === 'weekly' ? weeklyData : monthlyData);
+}
+
+/* Donut */
+function createDonutChart() {
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  const c1 = getCSSVar('--chart-1');
+  const c2 = getCSSVar('--chart-2');
+  const c3 = getCSSVar('--chart-3');
+  const c4 = getCSSVar('--chart-4');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Organic','Social','Referral','Direct'],
+      datasets: [{
+        data: [42, 28, 18, 12],
+        backgroundColor: [c1, c2, c3, c4],
+        borderWidth: 0,
+        hoverOffset: 4
+      }]
+    },
+    options: {
+      cutout: '72%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: getCSSVar('--bg-card'),
+          borderColor: getCSSVar('--border'),
+          borderWidth: 1,
+          titleColor: getCSSVar('--text-primary'),
+          bodyColor: getCSSVar('--text-secondary'),
+          callbacks: { label: ctx => ' ' + ctx.raw + '%' }
+        }
+      }
+    }
+  });
+}
+
+createRevenueChart(monthlyData);
+createDonutChart();
+</script>
+</body>
+</html>

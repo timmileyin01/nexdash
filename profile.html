@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexDash — Profile</title>
+  <link rel="stylesheet" href="assets/css/themes.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>
+    (function () {
+      const t = localStorage.getItem('nexdash-theme');
+      if (t && t !== 'default') document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    /* Cover banner */
+    .profile-cover {
+      height: 180px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2, var(--accent-hover)));
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .profile-cover::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle at 20% 50%, rgba(255,255,255,0.15) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(255,255,255,0.1) 0%, transparent 40%);
+    }
+    .cover-pattern {
+      position: absolute; inset: 0; opacity: 0.1;
+      background-image: repeating-linear-gradient(
+        45deg, rgba(255,255,255,0.3) 0px, rgba(255,255,255,0.3) 1px,
+        transparent 1px, transparent 12px
+      );
+    }
+
+    /* Profile header card */
+    .profile-header-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .profile-header-body {
+      padding: 0 28px 24px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .profile-avatar-wrap {
+      margin-top: -44px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .profile-avatar {
+      width: 88px; height: 88px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 4px solid var(--bg-card);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; font-weight: 700; color: #fff;
+      position: relative; overflow: hidden;
+    }
+    .avatar-upload {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; cursor: pointer; transition: var(--transition);
+      font-size: 1.2rem; color: #fff;
+    }
+    .profile-avatar:hover .avatar-upload { opacity: 1; }
+    .profile-online {
+      position: absolute; bottom: 4px; right: 4px;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--success);
+      border: 3px solid var(--bg-card);
+    }
+
+    .profile-name { font-size: 1.3rem; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em; }
+    .profile-role { font-size: 0.85rem; color: var(--text-secondary); margin-top: 2px; }
+    .profile-location { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; gap: 5px; }
+
+    /* Stats row */
+    .profile-stats {
+      display: flex; gap: 28px; flex-wrap: wrap;
+      border-top: 1px solid var(--border);
+      padding: 16px 28px;
+    }
+    .pstat { text-align: center; }
+    .pstat-val { font-size: 1.2rem; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em; }
+    .pstat-lbl { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Skills tags */
+    .skill-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .skill-tag {
+      padding: 4px 12px; border-radius: 100px;
+      font-size: 0.75rem; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid var(--accent);
+      cursor: default;
+    }
+
+    /* Social links */
+    .social-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .social-link {
+      width: 34px; height: 34px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg-primary);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); font-size: 0.9rem;
+      text-decoration: none; transition: var(--transition);
+    }
+    .social-link:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+
+    /* Timeline */
+    .timeline { position: relative; padding-left: 28px; }
+    .timeline::before {
+      content: ''; position: absolute;
+      left: 8px; top: 6px; bottom: 0;
+      width: 2px; background: var(--border);
+      border-radius: 2px;
+    }
+    .timeline-item { position: relative; padding-bottom: 20px; }
+    .timeline-item:last-child { padding-bottom: 0; }
+    .timeline-dot {
+      position: absolute; left: -24px; top: 4px;
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid var(--bg-card);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.55rem; color: #fff;
+    }
+    .timeline-time { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 3px; }
+    .timeline-title { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
+    .timeline-desc { font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px; line-height: 1.5; }
+
+    /* Dropdown */
+    .dropdown-wrapper { position: relative; }
+    .dropdown-menu {
+      position: absolute; top: calc(100% + 8px); right: 0;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 6px; min-width: 160px;
+      box-shadow: var(--shadow); opacity: 0; visibility: hidden;
+      transform: translateY(-6px); transition: var(--transition); z-index: 500;
+    }
+    .dropdown-menu.open { opacity: 1; visibility: visible; transform: translateY(0); }
+    .dropdown-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      border-radius: 6px; font-size: 0.83rem; color: var(--text-secondary);
+      cursor: pointer; transition: var(--transition); text-decoration: none;
+    }
+    .dropdown-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .dropdown-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* Edit field inline */
+    .edit-field-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .edit-field-row:last-child { border-bottom: none; }
+    .edit-field-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); width: 110px; flex-shrink: 0; }
+    .edit-field-value { font-size: 0.88rem; color: var(--text-primary); flex: 1; }
+    .edit-field-input { display: none; flex: 1; }
+    .edit-field-input .form-control { margin: 0; padding: 6px 10px; font-size: 0.85rem; }
+    .edit-field-row.editing .edit-field-value { display: none; }
+    .edit-field-row.editing .edit-field-input { display: block; }
+
+    /* Mini radar chart */
+    .radar-wrap { max-width: 240px; margin: 0 auto; }
+
+    @media(max-width: 768px) {
+      .profile-header-body { padding: 0 16px 20px; }
+      .profile-stats { padding: 16px; gap: 16px; }
+      .pstat-val { font-size: 1rem; }
+    }
+    @media(max-width: 480px) {
+      .profile-cover { height: 120px; }
+      .profile-avatar { width: 72px; height: 72px; font-size: 1.5rem; }
+      .profile-avatar-wrap { margin-top: -36px; }
+      .profile-name { font-size: 1.1rem; }
+      .edit-field-label { width: 80px; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">N</div>
+      <div class="logo-text">Nex<span>Dash</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <a class="nav-item" href="index.html"><span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>Dashboard</a>
+      <a class="nav-item" href="charts.html"><span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>Charts</a>
+      <a class="nav-item" href="tables.html"><span class="nav-icon"><i class="fa-solid fa-table"></i></span>Tables</a>
+      <div class="nav-section-label">Pages</div>
+      <a class="nav-item active" href="profile.html"><span class="nav-icon"><i class="fa-solid fa-user"></i></span>Profile</a>
+      <a class="nav-item" href="settings.html"><span class="nav-icon"><i class="fa-solid fa-gear"></i></span>Settings</a>
+      <div class="nav-section-label">Auth</div>
+      <a class="nav-item" href="login.html"><span class="nav-icon"><i class="fa-solid fa-right-to-bracket"></i></span>Login</a>
+      <a class="nav-item" href="register.html"><span class="nav-icon"><i class="fa-solid fa-user-plus"></i></span>Register</a>
+      <a class="nav-item" href="404.html"><span class="nav-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>404 Page</a>
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-bell"></i></span>Notifications<span class="nav-badge">4</span></a>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-circle-question"></i></span>Help</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar">AD</div>
+        <div class="user-info">
+          <div class="user-name">Alex Dawson</div>
+          <div class="user-role">Administrator</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-overlay"></div>
+
+  <!-- MAIN -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle"><i class="fa-solid fa-bars"></i></button>
+        <span class="topbar-title">Profile</span>
+        <div class="search-bar">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" placeholder="Search… (Ctrl+K)" />
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn" data-tooltip="Notifications"><i class="fa-solid fa-bell"></i><span class="badge"></span></button>
+        <button class="theme-btn" data-action="toggle-theme"><i class="fa-solid fa-palette"></i><span class="theme-btn-label">Theme</span></button>
+        <div class="dropdown-wrapper">
+          <button class="topbar-btn" data-dropdown="user-menu">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:0.72rem;">AD</div>
+          </button>
+          <div class="dropdown-menu" id="user-menu">
+            <a class="dropdown-item" href="profile.html"><i class="fa-solid fa-user"></i> Profile</a>
+            <a class="dropdown-item" href="settings.html"><i class="fa-solid fa-gear"></i> Settings</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="login.html" style="color:var(--danger)"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <h1 class="page-title">My Profile</h1>
+          <p class="page-subtitle">Manage your personal information and preferences.</p>
+        </div>
+        <button class="btn btn-primary" onclick="saveProfile()">
+          <i class="fa-solid fa-floppy-disk"></i> Save Changes
+        </button>
+      </div>
+
+      <!-- PROFILE HEADER CARD -->
+      <div class="profile-header-card animate-on-scroll">
+        <div class="profile-cover">
+          <div class="cover-pattern"></div>
+          <button class="btn btn-sm" style="position:absolute;bottom:12px;right:12px;background:rgba(0,0,0,0.35);color:#fff;border:1px solid rgba(255,255,255,0.3);backdrop-filter:blur(4px)" onclick="NexDash.showToast('Cover photo upload coming soon','info')">
+            <i class="fa-solid fa-camera"></i> Change Cover
+          </button>
+        </div>
+        <div class="profile-header-body">
+          <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+            <div class="profile-avatar-wrap">
+              <div class="profile-avatar">
+                AD
+                <div class="avatar-upload" onclick="NexDash.showToast('Photo upload coming soon','info')">
+                  <i class="fa-solid fa-camera"></i>
+                </div>
+              </div>
+              <div class="profile-online" data-tooltip="Online"></div>
+            </div>
+            <div style="padding-bottom:4px">
+              <div class="profile-name" id="displayName">Alex Dawson</div>
+              <div class="profile-role"><i class="fa-solid fa-shield-halved" style="color:var(--accent);margin-right:4px"></i>Administrator · NexDash</div>
+              <div class="profile-location"><i class="fa-solid fa-location-dot"></i> San Francisco, CA · Joined Jan 2023</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;padding-bottom:4px;flex-wrap:wrap">
+            <button class="btn btn-ghost btn-sm" onclick="NexDash.showToast('Message sent!','success')"><i class="fa-solid fa-envelope"></i> Message</button>
+            <button class="btn btn-primary btn-sm" onclick="NexDash.showToast('Following!','success')"><i class="fa-solid fa-user-plus"></i> Follow</button>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="profile-stats">
+          <div class="pstat">
+            <div class="pstat-val" data-count="284">0</div>
+            <div class="pstat-lbl">Projects</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val" data-count="1420">0</div>
+            <div class="pstat-lbl">Followers</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val" data-count="312">0</div>
+            <div class="pstat-lbl">Following</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val" data-count="84320" data-prefix="$">$0</div>
+            <div class="pstat-lbl">Revenue</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val">99.9%</div>
+            <div class="pstat-lbl">Uptime</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN GRID -->
+      <div class="grid-2-1" style="align-items:start">
+
+        <!-- LEFT COLUMN -->
+        <div style="display:flex;flex-direction:column;gap:24px">
+
+          <!-- About / Edit Info -->
+          <div class="card animate-on-scroll">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Personal Information</div>
+                <div class="card-subtitle">Click any field to edit</div>
+              </div>
+              <button class="btn btn-sm btn-ghost" onclick="toggleEditAll()"><i class="fa-solid fa-pen"></i> Edit All</button>
+            </div>
+
+            <div id="infoFields">
+              <div class="edit-field-row" onclick="toggleField(this)">
+                <div class="edit-field-label">Full Name</div>
+                <div class="edit-field-value">Alex Dawson</div>
+                <div class="edit-field-input"><input class="form-control" value="Alex Dawson" id="fName" /></div>
+              </div>
+              <div class="edit-field-row" onclick="toggleField(this)">
+                <div class="edit-field-label">Email</div>
+                <div class="edit-field-value">admin@nexdash.io</div>
+                <div class="edit-field-input"><input class="form-control" type="email" value="admin@nexdash.io" id="fEmail" /></div>
+              </div>
+              <div class="edit-field-row" onclick="toggleField(this)">
+                <div class="edit-field-label">Phone</div>
+                <div class="edit-field-value">+1 (415) 555-0182</div>
+                <div class="edit-field-input"><input class="form-control" value="+1 (415) 555-0182" /></div>
+              </div>
+              <div class="edit-field-row" onclick="toggleField(this)">
+                <div class="edit-field-label">Location</div>
+                <div class="edit-field-value">San Francisco, CA</div>
+                <div class="edit-field-input"><input class="form-control" value="San Francisco, CA" /></div>
+              </div>
+              <div class="edit-field-row" onclick="toggleField(this)">
+                <div class="edit-field-label">Department</div>
+                <div class="edit-field-value">Engineering</div>
+                <div class="edit-field-input">
+                  <select class="form-control">
+                    <option selected>Engineering</option>
+                    <option>Marketing</option>
+                    <option>Design</option>
+                    <option>Operations</option>
+                  </select>
+                </div>
+              </div>
+              <div class="edit-field-row" onclick="toggleField(this)">
+                <div class="edit-field-label">Website</div>
+                <div class="edit-field-value">alexdawson.dev</div>
+                <div class="edit-field-input"><input class="form-control" value="alexdawson.dev" /></div>
+              </div>
+              <div class="edit-field-row" onclick="toggleField(this)">
+                <div class="edit-field-label">Bio</div>
+                <div class="edit-field-value" style="font-size:0.82rem;line-height:1.5;color:var(--text-secondary)">Full-stack developer and dashboard enthusiast. Building tools that make data beautiful.</div>
+                <div class="edit-field-input"><textarea class="form-control" rows="3">Full-stack developer and dashboard enthusiast. Building tools that make data beautiful.</textarea></div>
+              </div>
+            </div>
+
+            <!-- Skills -->
+            <div style="margin-top:16px">
+              <div style="font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:8px">SKILLS</div>
+              <div class="skill-tags">
+                <span class="skill-tag">JavaScript</span>
+                <span class="skill-tag">React</span>
+                <span class="skill-tag">Node.js</span>
+                <span class="skill-tag">Python</span>
+                <span class="skill-tag">SQL</span>
+                <span class="skill-tag">Docker</span>
+                <span class="skill-tag">AWS</span>
+                <span class="skill-tag">Figma</span>
+                <button class="skill-tag" style="background:none;border-style:dashed;color:var(--text-muted)" onclick="NexDash.showToast('Add skill feature coming soon','info')">+ Add</button>
+              </div>
+            </div>
+
+            <!-- Social -->
+            <div style="margin-top:16px">
+              <div style="font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:8px">SOCIAL</div>
+              <div class="social-links">
+                <a href="#" class="social-link" data-tooltip="GitHub"><i class="fa-brands fa-github"></i></a>
+                <a href="#" class="social-link" data-tooltip="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+                <a href="#" class="social-link" data-tooltip="Twitter / X"><i class="fa-brands fa-x-twitter"></i></a>
+                <a href="#" class="social-link" data-tooltip="Dribbble"><i class="fa-brands fa-dribbble"></i></a>
+                <a href="#" class="social-link" data-tooltip="Website"><i class="fa-solid fa-globe"></i></a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Activity Timeline -->
+          <div class="card animate-on-scroll">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Recent Activity</div>
+                <div class="card-subtitle">Your last 30 days</div>
+              </div>
+              <span class="badge badge-primary">30 events</span>
+            </div>
+            <div class="timeline">
+              <div class="timeline-item">
+                <div class="timeline-dot" style="background:var(--success)"><i class="fa-solid fa-check"></i></div>
+                <div class="timeline-time">Today, 09:14 AM</div>
+                <div class="timeline-title">Deployed v2.4.1 to production</div>
+                <div class="timeline-desc">All 24 unit tests passed. Zero-downtime deployment on Node-01 and Node-02.</div>
+              </div>
+              <div class="timeline-item">
+                <div class="timeline-dot" style="background:var(--accent)"><i class="fa-solid fa-pen"></i></div>
+                <div class="timeline-time">Yesterday, 03:40 PM</div>
+                <div class="timeline-title">Updated dashboard theme system</div>
+                <div class="timeline-desc">Added Arctic and Matrix themes. Refactored CSS variable architecture.</div>
+              </div>
+              <div class="timeline-item">
+                <div class="timeline-dot" style="background:var(--warning)"><i class="fa-solid fa-users"></i></div>
+                <div class="timeline-time">Apr 07, 11:00 AM</div>
+                <div class="timeline-title">Team sync — Q2 roadmap review</div>
+                <div class="timeline-desc">Aligned on 5 feature priorities for Q2. Assigned owners and deadlines.</div>
+              </div>
+              <div class="timeline-item">
+                <div class="timeline-dot" style="background:var(--info)"><i class="fa-solid fa-star"></i></div>
+                <div class="timeline-time">Apr 06, 08:22 AM</div>
+                <div class="timeline-title">Reached 1,000 GitHub stars ⭐</div>
+                <div class="timeline-desc">NexDash open-source repo crossed the 1k star milestone.</div>
+              </div>
+              <div class="timeline-item">
+                <div class="timeline-dot" style="background:var(--danger)"><i class="fa-solid fa-bug"></i></div>
+                <div class="timeline-time">Apr 04, 05:15 PM</div>
+                <div class="timeline-title">Fixed critical auth bug #482</div>
+                <div class="timeline-desc">Resolved JWT expiry edge case causing logout loops on mobile Safari.</div>
+              </div>
+              <div class="timeline-item">
+                <div class="timeline-dot" style="background:var(--success)"><i class="fa-solid fa-dollar-sign"></i></div>
+                <div class="timeline-time">Apr 01, 12:00 PM</div>
+                <div class="timeline-title">Monthly revenue target hit — $84k</div>
+                <div class="timeline-desc">Q2 started strong — 12.5% above forecast. Team celebrated with lunch 🍕</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div style="display:flex;flex-direction:column;gap:24px">
+
+          <!-- Contribution / Activity heatmap fake -->
+          <div class="card animate-on-scroll">
+            <div class="card-header">
+              <div class="card-title">Activity Heatmap</div>
+              <div class="card-subtitle">Commits this year</div>
+            </div>
+            <div id="heatmap" style="display:grid;grid-template-columns:repeat(26,1fr);gap:3px;margin-bottom:10px"></div>
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:0.7rem;color:var(--text-muted)">
+              Less
+              <span style="width:10px;height:10px;border-radius:2px;background:var(--border);display:inline-block"></span>
+              <span style="width:10px;height:10px;border-radius:2px;background:var(--accent);opacity:0.25;display:inline-block"></span>
+              <span style="width:10px;height:10px;border-radius:2px;background:var(--accent);opacity:0.5;display:inline-block"></span>
+              <span style="width:10px;height:10px;border-radius:2px;background:var(--accent);opacity:0.75;display:inline-block"></span>
+              <span style="width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block"></span>
+              More
+            </div>
+          </div>
+
+          <!-- Skill radar -->
+          <div class="card animate-on-scroll">
+            <div class="card-header">
+              <div class="card-title">Skill Proficiency</div>
+              <div class="card-subtitle">Self-assessed ratings</div>
+            </div>
+            <div class="radar-wrap">
+              <canvas id="skillRadar"></canvas>
+            </div>
+          </div>
+
+          <!-- Badges / Achievements -->
+          <div class="card animate-on-scroll">
+            <div class="card-header">
+              <div class="card-title">Achievements</div>
+              <div class="card-subtitle">8 of 24 unlocked</div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">
+              <div data-tooltip="Early Adopter">
+                <div style="font-size:1.8rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.2))">🚀</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Early Bird</div>
+              </div>
+              <div data-tooltip="1000 Commits">
+                <div style="font-size:1.8rem">⭐</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Star Dev</div>
+              </div>
+              <div data-tooltip="Revenue Target Hit">
+                <div style="font-size:1.8rem">💰</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Revenue Pro</div>
+              </div>
+              <div data-tooltip="Zero Bug Sprints">
+                <div style="font-size:1.8rem">🐛</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Bug Slayer</div>
+              </div>
+              <div data-tooltip="Team Player" style="opacity:0.3">
+                <div style="font-size:1.8rem">🤝</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Team Player</div>
+              </div>
+              <div data-tooltip="100 Deployments" style="opacity:0.3">
+                <div style="font-size:1.8rem">🛠️</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Deployer</div>
+              </div>
+              <div data-tooltip="Open Source" style="opacity:0.3">
+                <div style="font-size:1.8rem">🌐</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Open Source</div>
+              </div>
+              <div data-tooltip="Mentor" style="opacity:0.3">
+                <div style="font-size:1.8rem">🎓</div>
+                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">Mentor</div>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:6px">
+                <span style="color:var(--text-secondary)">Progress</span>
+                <span style="color:var(--text-primary);font-weight:600">8 / 24</span>
+              </div>
+              <div class="progress"><div class="progress-bar" style="width:33%"></div></div>
+            </div>
+          </div>
+
+          <!-- Sessions -->
+          <div class="card animate-on-scroll">
+            <div class="card-header">
+              <div class="card-title">Active Sessions</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;align-items:center;gap:12px;justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:36px;height:36px;background:var(--accent-soft);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:1rem"><i class="fa-brands fa-chrome"></i></div>
+                  <div>
+                    <div style="font-size:0.83rem;font-weight:600;color:var(--text-primary)">Chrome · macOS</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">San Francisco · <span style="color:var(--success)">● Current</span></div>
+                  </div>
+                </div>
+                <span class="badge badge-success">Active</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:36px;height:36px;background:var(--bg-hover);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:1rem"><i class="fa-brands fa-safari"></i></div>
+                  <div>
+                    <div style="font-size:0.83rem;font-weight:600;color:var(--text-primary)">Safari · iPhone</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">New York · 2 days ago</div>
+                  </div>
+                </div>
+                <button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="NexDash.showToast('Session revoked','warning')">Revoke</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:36px;height:36px;background:var(--bg-hover);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:1rem"><i class="fa-brands fa-firefox"></i></div>
+                  <div>
+                    <div style="font-size:0.83rem;font-weight:600;color:var(--text-primary)">Firefox · Windows</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">London · 5 days ago</div>
+                  </div>
+                </div>
+                <button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="NexDash.showToast('Session revoked','warning')">Revoke</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- THEME MODAL -->
+<div class="modal-overlay">
+  <div class="theme-picker">
+    <div class="theme-picker-title"><i class="fa-solid fa-palette" style="color:var(--accent)"></i> Choose a Theme</div>
+    <div class="theme-grid"></div>
+    <div class="divider"></div>
+    <div style="font-size:0.72rem;color:var(--text-muted);text-align:center">Theme saved automatically</div>
+  </div>
+</div>
+
+<script src="assets/js/theme-switcher.js"></script>
+<script>
+/* ── Heatmap ── */
+(function () {
+  const grid = document.getElementById('heatmap');
+  const total = 26 * 7;
+  for (let i = 0; i < total; i++) {
+    const cell = document.createElement('div');
+    const r = Math.random();
+    const level = r < 0.4 ? 0 : r < 0.6 ? 1 : r < 0.75 ? 2 : r < 0.9 ? 3 : 4;
+    const opacities = [0, 0.2, 0.4, 0.65, 1];
+    cell.style.cssText = `
+      width:100%;padding-top:100%;border-radius:2px;
+      background:${level === 0 ? 'var(--border)' : 'var(--accent)'};
+      opacity:${opacities[level]};
+      transition:transform 0.15s;cursor:default;
+    `;
+    cell.addEventListener('mouseenter', () => cell.style.transform = 'scale(1.4)');
+    cell.addEventListener('mouseleave', () => cell.style.transform = '');
+    grid.appendChild(cell);
+  }
+})();
+
+/* ── Skill Radar ── */
+(function () {
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  new Chart(document.getElementById('skillRadar'), {
+    type: 'radar',
+    data: {
+      labels: ['Frontend','Backend','DevOps','Design','Data','Leadership'],
+      datasets: [{
+        label: 'Alex',
+        data: [92, 85, 78, 65, 72, 88],
+        borderColor: css('--chart-1'),
+        backgroundColor: css('--chart-1') + '2a',
+        pointBackgroundColor: css('--chart-1'),
+        borderWidth: 2, pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: css('--bg-card'), borderColor: css('--border'),
+          borderWidth: 1, titleColor: css('--text-primary'), bodyColor: css('--text-secondary')
+        }
+      },
+      scales: {
+        r: {
+          min: 0, max: 100,
+          grid: { color: css('--border') + '88' },
+          ticks: { display: false, backdropColor: 'transparent' },
+          pointLabels: { color: css('--text-secondary'), font: { size: 11 } }
+        }
+      }
+    }
+  });
+})();
+
+/* ── Inline field edit ── */
+function toggleField(row) {
+  if (event.target.tagName === 'INPUT' || event.target.tagName === 'SELECT' || event.target.tagName === 'TEXTAREA') return;
+  const wasEditing = row.classList.contains('editing');
+  document.querySelectorAll('.edit-field-row.editing').forEach(r => {
+    r.classList.remove('editing');
+    const inp = r.querySelector('input,select,textarea');
+    const val = r.querySelector('.edit-field-value');
+    if (inp && val) val.textContent = inp.value;
+  });
+  if (!wasEditing) {
+    row.classList.add('editing');
+    setTimeout(() => row.querySelector('input,select,textarea')?.focus(), 50);
+  }
+}
+
+function toggleEditAll() {
+  const rows = document.querySelectorAll('.edit-field-row');
+  const anyEditing = [...rows].some(r => r.classList.contains('editing'));
+  if (anyEditing) {
+    rows.forEach(r => {
+      r.classList.remove('editing');
+      const inp = r.querySelector('input,select,textarea');
+      const val = r.querySelector('.edit-field-value');
+      if (inp && val) val.textContent = inp.value;
+    });
+  } else {
+    rows.forEach(r => r.classList.add('editing'));
+    document.querySelector('.edit-field-input input')?.focus();
+  }
+}
+
+function saveProfile() {
+  document.querySelectorAll('.edit-field-row.editing').forEach(r => {
+    r.classList.remove('editing');
+    const inp = r.querySelector('input,select,textarea');
+    const val = r.querySelector('.edit-field-value');
+    if (inp && val) val.textContent = inp.value;
+  });
+  const name = document.getElementById('fName')?.value;
+  if (name) document.getElementById('displayName').textContent = name;
+  NexDash.showToast('Profile updated successfully!', 'success');
+}
+</script>
+</body>
+</html>

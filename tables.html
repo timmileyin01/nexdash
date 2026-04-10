@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexDash — Tables</title>
+  <link rel="stylesheet" href="assets/css/themes.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script>
+    (function () {
+      const t = localStorage.getItem('nexdash-theme');
+      if (t && t !== 'default') document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    /* ── Toolbar ── */
+    .table-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .table-toolbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .table-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .tbl-search {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg-primary); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px 14px;
+      min-width: 220px; transition: var(--transition);
+    }
+    .tbl-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .tbl-search input { background: none; border: none; outline: none; color: var(--text-primary); font-size: 0.85rem; font-family: var(--font-main); width: 100%; }
+    .tbl-search input::placeholder { color: var(--text-muted); }
+
+    .tbl-filter-select {
+      background: var(--bg-primary); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px 32px 8px 12px;
+      color: var(--text-secondary); font-size: 0.83rem; font-family: var(--font-main);
+      outline: none; cursor: pointer; transition: var(--transition);
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center;
+    }
+    .tbl-filter-select:focus { border-color: var(--accent); }
+
+    /* ── Bulk bar ── */
+    .bulk-bar {
+      display: none; align-items: center; justify-content: space-between;
+      background: var(--accent-soft); border: 1px solid var(--accent);
+      border-radius: var(--radius-sm); padding: 10px 16px;
+      margin-bottom: 12px; gap: 12px; flex-wrap: wrap;
+    }
+    .bulk-bar.visible { display: flex; }
+    .bulk-bar-left { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+    .bulk-bar-right { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* ── Table ── */
+    .tbl-wrap {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .tbl-scroll { overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; min-width: 700px; }
+    thead { background: var(--bg-hover); }
+    thead th {
+      padding: 12px 16px; text-align: left;
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--text-muted);
+      white-space: nowrap; border-bottom: 1px solid var(--border);
+      user-select: none;
+    }
+    thead th.sortable { cursor: pointer; transition: var(--transition); }
+    thead th.sortable:hover { color: var(--accent); }
+    thead th .sort-icon { margin-left: 4px; opacity: 0.4; font-size: 0.65rem; }
+    thead th.sort-asc .sort-icon, thead th.sort-desc .sort-icon { opacity: 1; color: var(--accent); }
+
+    tbody tr { border-bottom: 1px solid var(--border); transition: var(--transition); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--bg-hover); }
+    tbody tr.selected { background: var(--accent-soft); }
+    tbody td { padding: 13px 16px; color: var(--text-secondary); vertical-align: middle; }
+
+    /* ── User cell ── */
+    .user-cell { display: flex; align-items: center; gap: 10px; }
+    .user-cell-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+    .user-cell-name { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
+    .user-cell-email { font-size: 0.72rem; color: var(--text-muted); }
+
+    /* ── Status badge ── */
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 100px;
+      font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+    }
+    .status-badge::before { content:''; width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+    .status-active   { background: rgba(16,185,129,0.12); color: var(--success); }
+    .status-active::before { background: var(--success); }
+    .status-inactive { background: rgba(100,116,139,0.12); color: var(--text-muted); }
+    .status-inactive::before { background: var(--text-muted); }
+    .status-pending  { background: rgba(245,158,11,0.12); color: var(--warning); }
+    .status-pending::before { background: var(--warning); }
+    .status-blocked  { background: rgba(239,68,68,0.12); color: var(--danger); }
+    .status-blocked::before { background: var(--danger); }
+
+    /* ── Role badge ── */
+    .role-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 6px;
+      font-size: 0.72rem; font-weight: 600;
+    }
+    .role-admin   { background: var(--accent-soft); color: var(--accent); }
+    .role-editor  { background: rgba(139,92,246,0.12); color: #8b5cf6; }
+    .role-viewer  { background: rgba(16,185,129,0.12); color: var(--success); }
+    .role-manager { background: rgba(245,158,11,0.12); color: var(--warning); }
+
+    /* ── Actions ── */
+    .row-actions { display: flex; align-items: center; gap: 4px; }
+    .row-action-btn {
+      width: 30px; height: 30px; border-radius: 6px; border: none;
+      background: none; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; font-size: 0.8rem; color: var(--text-muted);
+      transition: var(--transition);
+    }
+    .row-action-btn:hover { background: var(--bg-primary); color: var(--text-primary); }
+    .row-action-btn.danger:hover { background: rgba(239,68,68,0.12); color: var(--danger); }
+    .row-action-btn.success:hover { background: rgba(16,185,129,0.12); color: var(--success); }
+
+    /* ── Pagination ── */
+    .pagination-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-top: 1px solid var(--border);
+      gap: 12px; flex-wrap: wrap;
+    }
+    .pagination-info { font-size: 0.8rem; color: var(--text-muted); }
+    .pagination-btns { display: flex; align-items: center; gap: 4px; }
+    .pg-btn {
+      min-width: 32px; height: 32px; border-radius: 6px;
+      border: 1px solid var(--border); background: none;
+      color: var(--text-secondary); font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: var(--transition); font-family: var(--font-main);
+      display: flex; align-items: center; justify-content: center; padding: 0 6px;
+    }
+    .pg-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .pg-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pg-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── Dropdown ── */
+    .dropdown-wrapper { position: relative; }
+    .dropdown-menu {
+      position: absolute; top: calc(100% + 8px); right: 0;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 6px; min-width: 160px;
+      box-shadow: var(--shadow); opacity: 0; visibility: hidden;
+      transform: translateY(-6px); transition: var(--transition); z-index: 500;
+    }
+    .dropdown-menu.open { opacity: 1; visibility: visible; transform: translateY(0); }
+    .dropdown-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      border-radius: 6px; font-size: 0.83rem; color: var(--text-secondary);
+      cursor: pointer; transition: var(--transition); text-decoration: none;
+    }
+    .dropdown-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .dropdown-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* ── Modal ── */
+    .nd-modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      z-index: 3000; display: flex; align-items: center; justify-content: center;
+      padding: 16px; opacity: 0; visibility: hidden; transition: var(--transition);
+      backdrop-filter: blur(4px);
+    }
+    .nd-modal-overlay.open { opacity: 1; visibility: visible; }
+    .nd-modal {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 28px; width: 100%; max-width: 460px;
+      box-shadow: var(--shadow); transform: scale(0.96);
+      transition: var(--transition);
+    }
+    .nd-modal-overlay.open .nd-modal { transform: scale(1); }
+    .nd-modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .nd-modal-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+    .nd-modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.1rem; padding: 4px; border-radius: 6px; transition: var(--transition); }
+    .nd-modal-close:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .nd-modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+    /* ── Empty state ── */
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 56px 24px; text-align: center;
+    }
+    .empty-state-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.4; }
+    .empty-state-title { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+    .empty-state-text { font-size: 0.82rem; color: var(--text-muted); }
+
+    /* ── Second table (orders) ── */
+    .order-amount { font-size: 0.88rem; font-weight: 700; color: var(--text-primary); }
+    .order-method { font-size: 0.75rem; color: var(--text-muted); }
+
+    @media (max-width: 640px) {
+      .table-toolbar { flex-direction: column; align-items: stretch; }
+      .table-toolbar-left, .table-toolbar-right { width: 100%; }
+      .tbl-search { min-width: unset; width: 100%; }
+      .pagination-bar { flex-direction: column; align-items: flex-start; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">N</div>
+      <div class="logo-text">Nex<span>Dash</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <a class="nav-item" href="index.html"><span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>Dashboard</a>
+      <a class="nav-item" href="charts.html"><span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>Charts</a>
+      <a class="nav-item active" href="tables.html"><span class="nav-icon"><i class="fa-solid fa-table"></i></span>Tables</a>
+      <div class="nav-section-label">Pages</div>
+      <a class="nav-item" href="profile.html"><span class="nav-icon"><i class="fa-solid fa-user"></i></span>Profile</a>
+      <a class="nav-item" href="settings.html"><span class="nav-icon"><i class="fa-solid fa-gear"></i></span>Settings</a>
+      <div class="nav-section-label">Auth</div>
+      <a class="nav-item" href="login.html"><span class="nav-icon"><i class="fa-solid fa-right-to-bracket"></i></span>Login</a>
+      <a class="nav-item" href="register.html"><span class="nav-icon"><i class="fa-solid fa-user-plus"></i></span>Register</a>
+      <a class="nav-item" href="404.html"><span class="nav-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>404 Page</a>
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-bell"></i></span>Notifications<span class="nav-badge">4</span></a>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-circle-question"></i></span>Help</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar">AD</div>
+        <div class="user-info">
+          <div class="user-name">Alex Dawson</div>
+          <div class="user-role">Administrator</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-overlay"></div>
+
+  <!-- MAIN -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle"><i class="fa-solid fa-bars"></i></button>
+        <span class="topbar-title">Tables</span>
+        <div class="search-bar">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" placeholder="Search… (Ctrl+K)" />
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn" data-tooltip="Notifications"><i class="fa-solid fa-bell"></i><span class="badge"></span></button>
+        <button class="theme-btn" data-action="toggle-theme"><i class="fa-solid fa-palette"></i><span class="theme-btn-label">Theme</span></button>
+        <div class="dropdown-wrapper">
+          <button class="topbar-btn" data-dropdown="user-menu">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:0.72rem;">AD</div>
+          </button>
+          <div class="dropdown-menu" id="user-menu">
+            <a class="dropdown-item" href="profile.html"><i class="fa-solid fa-user"></i> Profile</a>
+            <a class="dropdown-item" href="settings.html"><i class="fa-solid fa-gear"></i> Settings</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="login.html" style="color:var(--danger)"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <div class="page-header">
+        <h1 class="page-title">Data Tables</h1>
+        <p class="page-subtitle">Searchable, sortable, paginated tables with bulk actions and row modals.</p>
+      </div>
+
+      <!-- ═══════════════ TABLE 1: USERS ═══════════════ -->
+      <div class="card mb-6 animate-on-scroll" style="padding:0;overflow:hidden">
+        <div style="padding:20px 20px 0">
+          <div class="card-header" style="margin-bottom:16px">
+            <div>
+              <div class="card-title">User Management</div>
+              <div class="card-subtitle" id="userCount">Showing all users</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openAddModal()">
+              <i class="fa-solid fa-plus"></i> Add User
+            </button>
+          </div>
+
+          <!-- Toolbar -->
+          <div class="table-toolbar">
+            <div class="table-toolbar-left">
+              <div class="tbl-search">
+                <i class="fa-solid fa-magnifying-glass" style="color:var(--text-muted);font-size:0.85rem"></i>
+                <input type="text" id="userSearch" placeholder="Search users…" oninput="applyFilters()" />
+              </div>
+              <select class="tbl-filter-select" id="statusFilter" onchange="applyFilters()">
+                <option value="">All Status</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+                <option value="Pending">Pending</option>
+                <option value="Blocked">Blocked</option>
+              </select>
+              <select class="tbl-filter-select" id="roleFilter" onchange="applyFilters()">
+                <option value="">All Roles</option>
+                <option value="Admin">Admin</option>
+                <option value="Manager">Manager</option>
+                <option value="Editor">Editor</option>
+                <option value="Viewer">Viewer</option>
+              </select>
+            </div>
+            <div class="table-toolbar-right">
+              <button class="btn btn-sm btn-ghost" onclick="exportCSV()" data-tooltip="Export CSV">
+                <i class="fa-solid fa-file-csv"></i> Export
+              </button>
+              <button class="btn btn-sm btn-ghost" onclick="applyFilters()" data-tooltip="Refresh">
+                <i class="fa-solid fa-rotate"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bulk bar -->
+          <div class="bulk-bar" id="bulkBar">
+            <div class="bulk-bar-left">
+              <i class="fa-solid fa-circle-check"></i>
+              <span id="bulkCount">0</span> users selected
+            </div>
+            <div class="bulk-bar-right">
+              <button class="btn btn-sm btn-ghost" onclick="bulkAction('activate')"><i class="fa-solid fa-circle-check"></i> Activate</button>
+              <button class="btn btn-sm btn-ghost" onclick="bulkAction('deactivate')"><i class="fa-solid fa-ban"></i> Deactivate</button>
+              <button class="btn btn-sm btn-danger" onclick="bulkAction('delete')"><i class="fa-solid fa-trash"></i> Delete</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="tbl-wrap" style="border:none;border-radius:0">
+          <div class="tbl-scroll">
+            <table id="userTable">
+              <thead>
+                <tr>
+                  <th style="width:40px;padding-right:8px">
+                    <input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)" style="accent-color:var(--accent);cursor:pointer" />
+                  </th>
+                  <th class="sortable" onclick="sortTable('name',this)">User <span class="sort-icon"><i class="fa-solid fa-sort"></i></span></th>
+                  <th class="sortable" onclick="sortTable('role',this)">Role <span class="sort-icon"><i class="fa-solid fa-sort"></i></span></th>
+                  <th class="sortable" onclick="sortTable('status',this)">Status <span class="sort-icon"><i class="fa-solid fa-sort"></i></span></th>
+                  <th class="sortable" onclick="sortTable('joined',this)">Joined <span class="sort-icon"><i class="fa-solid fa-sort"></i></span></th>
+                  <th class="sortable" onclick="sortTable('orders',this)">Orders <span class="sort-icon"><i class="fa-solid fa-sort"></i></span></th>
+                  <th class="sortable" onclick="sortTable('revenue',this)">Revenue <span class="sort-icon"><i class="fa-solid fa-sort"></i></span></th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="userTbody"></tbody>
+            </table>
+          </div>
+          <!-- Empty state -->
+          <div class="empty-state" id="emptyState" style="display:none">
+            <div class="empty-state-icon">🔍</div>
+            <div class="empty-state-title">No users found</div>
+            <div class="empty-state-text">Try adjusting your search or filter criteria.</div>
+          </div>
+          <!-- Pagination -->
+          <div class="pagination-bar" id="paginationBar">
+            <div class="pagination-info" id="paginationInfo"></div>
+            <div class="pagination-btns" id="paginationBtns"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════════ TABLE 2: ORDERS ═══════════════ -->
+      <div class="card animate-on-scroll" style="padding:0;overflow:hidden">
+        <div style="padding:20px 20px 0">
+          <div class="card-header" style="margin-bottom:16px">
+            <div>
+              <div class="card-title">Recent Orders</div>
+              <div class="card-subtitle">Latest 8 transactions</div>
+            </div>
+            <button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Orders exported!','success')">
+              <i class="fa-solid fa-download"></i> Export
+            </button>
+          </div>
+        </div>
+        <div class="tbl-wrap" style="border:none;border-radius:0">
+          <div class="tbl-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Product</th>
+                  <th>Date</th>
+                  <th>Amount</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4821</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#3b82f6">SJ</div><div><div class="user-cell-name">Sarah Johnson</div></div></div></td>
+                  <td style="font-size:0.83rem">Pro Monitor 4K</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 09, 2026</td>
+                  <td><div class="order-amount">$1,249.00</div><div class="order-method"><i class="fa-brands fa-cc-visa"></i> Visa</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">Credit Card</td>
+                  <td><span class="status-badge status-active">Delivered</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Order #4821 details','info')"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4820</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#10b981">MK</div><div><div class="user-cell-name">Michael Kim</div></div></div></td>
+                  <td style="font-size:0.83rem">MechKey Elite</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 09, 2026</td>
+                  <td><div class="order-amount">$189.00</div><div class="order-method"><i class="fa-brands fa-paypal"></i> PayPal</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">PayPal</td>
+                  <td><span class="status-badge status-pending">Shipped</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Order #4820 details','info')"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4819</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#8b5cf6">LP</div><div><div class="user-cell-name">Lisa Park</div></div></div></td>
+                  <td style="font-size:0.83rem">Studio Headphones</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 08, 2026</td>
+                  <td><div class="order-amount">$349.00</div><div class="order-method"><i class="fa-brands fa-cc-mastercard"></i> Mastercard</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">Credit Card</td>
+                  <td><span class="status-badge status-active">Delivered</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4818</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#f59e0b">TR</div><div><div class="user-cell-name">Tom Rivera</div></div></div></td>
+                  <td style="font-size:0.83rem">Phone Stand Pro</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 08, 2026</td>
+                  <td><div class="order-amount">$49.00</div><div class="order-method"><i class="fa-brands fa-apple-pay"></i> Apple Pay</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">Apple Pay</td>
+                  <td><span class="status-badge status-active">Delivered</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4817</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#ef4444">AC</div><div><div class="user-cell-name">Amy Chen</div></div></div></td>
+                  <td style="font-size:0.83rem">ErgoMouse X</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 07, 2026</td>
+                  <td><div class="order-amount">$89.00</div><div class="order-method"><i class="fa-brands fa-cc-visa"></i> Visa</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">Credit Card</td>
+                  <td><span class="status-badge status-blocked">Failed</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4816</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#06b6d4">JW</div><div><div class="user-cell-name">James Wong</div></div></div></td>
+                  <td style="font-size:0.83rem">Pro Monitor 4K</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 07, 2026</td>
+                  <td><div class="order-amount">$1,249.00</div><div class="order-method"><i class="fa-brands fa-cc-stripe"></i> Stripe</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">Bank Transfer</td>
+                  <td><span class="status-badge status-pending">Processing</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4815</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#84cc16">NB</div><div><div class="user-cell-name">Nina Brown</div></div></div></td>
+                  <td style="font-size:0.83rem">MechKey Elite</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 06, 2026</td>
+                  <td><div class="order-amount">$189.00</div><div class="order-method"><i class="fa-brands fa-google-pay"></i> Google Pay</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">Google Pay</td>
+                  <td><span class="status-badge status-active">Delivered</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+                <tr>
+                  <td style="color:var(--accent);font-weight:600;font-family:var(--font-mono);font-size:0.8rem">#ORD-4814</td>
+                  <td><div class="user-cell"><div class="user-cell-avatar" style="background:#ec4899">RS</div><div><div class="user-cell-name">Ryan Smith</div></div></div></td>
+                  <td style="font-size:0.83rem">Studio Headphones</td>
+                  <td style="font-size:0.8rem;color:var(--text-muted)">Apr 06, 2026</td>
+                  <td><div class="order-amount">$349.00</div><div class="order-method"><i class="fa-brands fa-cc-amex"></i> Amex</div></td>
+                  <td style="font-size:0.75rem;color:var(--text-muted)">Credit Card</td>
+                  <td><span class="status-badge status-inactive">Refunded</span></td>
+                  <td style="text-align:right"><button class="btn btn-sm btn-ghost"><i class="fa-solid fa-eye"></i></button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- THEME MODAL -->
+<div class="modal-overlay">
+  <div class="theme-picker">
+    <div class="theme-picker-title"><i class="fa-solid fa-palette" style="color:var(--accent)"></i> Choose a Theme</div>
+    <div class="theme-grid"></div>
+    <div class="divider"></div>
+    <div style="font-size:0.72rem;color:var(--text-muted);text-align:center">Theme is saved automatically across all pages</div>
+  </div>
+</div>
+
+<!-- ADD / EDIT USER MODAL -->
+<div class="nd-modal-overlay" id="userModal">
+  <div class="nd-modal">
+    <div class="nd-modal-header">
+      <div class="nd-modal-title" id="modalTitle">Add New User</div>
+      <button class="nd-modal-close" onclick="closeUserModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="grid-cols-2" style="gap:12px">
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">First Name</label>
+        <input class="form-control" id="mFirstName" placeholder="John" />
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Last Name</label>
+        <input class="form-control" id="mLastName" placeholder="Doe" />
+      </div>
+    </div>
+    <div class="form-group mt-3">
+      <label class="form-label">Email Address</label>
+      <div class="input-group">
+        <i class="input-icon fa-solid fa-envelope"></i>
+        <input class="form-control" id="mEmail" placeholder="john@example.com" type="email" />
+      </div>
+    </div>
+    <div class="grid-cols-2" style="gap:12px">
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Role</label>
+        <select class="form-control" id="mRole">
+          <option>Admin</option><option>Manager</option><option selected>Editor</option><option>Viewer</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Status</label>
+        <select class="form-control" id="mStatus">
+          <option selected>Active</option><option>Inactive</option><option>Pending</option><option>Blocked</option>
+        </select>
+      </div>
+    </div>
+    <div class="nd-modal-footer">
+      <button class="btn btn-ghost" onclick="closeUserModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveUser()"><i class="fa-solid fa-floppy-disk"></i> Save User</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div class="nd-modal-overlay" id="deleteModal">
+  <div class="nd-modal" style="max-width:380px">
+    <div class="nd-modal-header">
+      <div class="nd-modal-title" style="color:var(--danger)"><i class="fa-solid fa-triangle-exclamation"></i> Confirm Delete</div>
+      <button class="nd-modal-close" onclick="closeDeleteModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <p style="font-size:0.88rem;color:var(--text-secondary);line-height:1.6">
+      Are you sure you want to delete <strong id="deleteUserName" style="color:var(--text-primary)"></strong>?
+      This action cannot be undone.
+    </p>
+    <div class="nd-modal-footer">
+      <button class="btn btn-ghost" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDelete()"><i class="fa-solid fa-trash"></i> Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/theme-switcher.js"></script>
+<script>
+/* ══════════════════════════════════════════
+   USER TABLE DATA & ENGINE
+══════════════════════════════════════════ */
+const AVATAR_COLORS = ['#3b82f6','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899','#84cc16','#f97316','#6366f1'];
+
+let users = [
+  { id:1, name:'Sarah Johnson',   email:'sarah@nexdash.io',   role:'Admin',   status:'Active',   joined:'2023-01-14', orders:42,  revenue:8420  },
+  { id:2, name:'Michael Kim',     email:'mkim@nexdash.io',    role:'Manager', status:'Active',   joined:'2023-03-22', orders:31,  revenue:6180  },
+  { id:3, name:'Lisa Park',       email:'lisa.p@nexdash.io',  role:'Editor',  status:'Pending',  joined:'2023-06-05', orders:18,  revenue:2340  },
+  { id:4, name:'Tom Rivera',      email:'tom.r@nexdash.io',   role:'Viewer',  status:'Active',   joined:'2023-07-18', orders:7,   revenue:890   },
+  { id:5, name:'Amy Chen',        email:'amy.c@nexdash.io',   role:'Editor',  status:'Blocked',  joined:'2023-09-02', orders:0,   revenue:0     },
+  { id:6, name:'James Wong',      email:'jwong@nexdash.io',   role:'Manager', status:'Active',   joined:'2023-10-11', orders:55,  revenue:11200 },
+  { id:7, name:'Nina Brown',      email:'nina.b@nexdash.io',  role:'Viewer',  status:'Inactive', joined:'2023-11-30', orders:4,   revenue:320   },
+  { id:8, name:'Ryan Smith',      email:'rsmith@nexdash.io',  role:'Editor',  status:'Active',   joined:'2024-01-08', orders:26,  revenue:4870  },
+  { id:9, name:'Olivia Turner',   email:'olivia@nexdash.io',  role:'Admin',   status:'Active',   joined:'2024-02-14', orders:38,  revenue:7640  },
+  { id:10,'name':'Carlos Diaz',   email:'carlos@nexdash.io',  role:'Manager', status:'Pending',  joined:'2024-03-20', orders:12,  revenue:1980  },
+  { id:11, name:'Priya Patel',    email:'priya@nexdash.io',   role:'Viewer',  status:'Active',   joined:'2024-04-01', orders:9,   revenue:760   },
+  { id:12, name:'David Lee',      email:'david.l@nexdash.io', role:'Editor',  status:'Active',   joined:'2024-05-15', orders:33,  revenue:5520  },
+  { id:13, name:'Emma Wilson',    email:'emma.w@nexdash.io',  role:'Viewer',  status:'Inactive', joined:'2024-06-22', orders:2,   revenue:140   },
+  { id:14, name:'Luca Ferrari',   email:'luca@nexdash.io',    role:'Manager', status:'Active',   joined:'2024-07-30', orders:47,  revenue:9340  },
+  { id:15, name:'Aisha Nkosi',    email:'aisha@nexdash.io',   role:'Editor',  status:'Active',   joined:'2024-08-10', orders:21,  revenue:3760  },
+];
+
+/* Pagination state */
+const PAGE_SIZE = 8;
+let currentPage = 1;
+let filteredUsers = [...users];
+let sortKey = null;
+let sortDir = 'asc';
+let selectedIds = new Set();
+let deleteTargetId = null;
+let editTargetId = null;
+
+/* Helpers */
+const initials = name => name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+const avatarColor = id => AVATAR_COLORS[(id - 1) % AVATAR_COLORS.length];
+const fmtDate = d => new Date(d).toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'});
+
+const statusMap = {
+  Active:   'status-active',
+  Inactive: 'status-inactive',
+  Pending:  'status-pending',
+  Blocked:  'status-blocked'
+};
+const roleMap = {
+  Admin:   'role-admin',
+  Manager: 'role-manager',
+  Editor:  'role-editor',
+  Viewer:  'role-viewer'
+};
+
+/* ── Render ── */
+function renderTable() {
+  const tbody = document.getElementById('userTbody');
+  const empty = document.getElementById('emptyState');
+  const pInfo = document.getElementById('paginationInfo');
+  const pBtns = document.getElementById('paginationBtns');
+  const countEl = document.getElementById('userCount');
+
+  const total = filteredUsers.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageUsers = filteredUsers.slice(start, start + PAGE_SIZE);
+
+  countEl.textContent = `Showing ${total} of ${users.length} users`;
+
+  if (total === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'flex';
+    pInfo.textContent = '';
+    pBtns.innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = pageUsers.map(u => `
+    <tr class="${selectedIds.has(u.id) ? 'selected' : ''}" id="row-${u.id}">
+      <td style="padding-right:8px">
+        <input type="checkbox" class="row-cb" data-id="${u.id}"
+          onchange="toggleRow(${u.id},this)"
+          ${selectedIds.has(u.id) ? 'checked' : ''}
+          style="accent-color:var(--accent);cursor:pointer" />
+      </td>
+      <td>
+        <div class="user-cell">
+          <div class="user-cell-avatar" style="background:${avatarColor(u.id)}">${initials(u.name)}</div>
+          <div>
+            <div class="user-cell-name">${u.name}</div>
+            <div class="user-cell-email">${u.email}</div>
+          </div>
+        </div>
+      </td>
+      <td><span class="role-badge ${roleMap[u.role]}">${u.role}</span></td>
+      <td><span class="status-badge ${statusMap[u.status]}">${u.status}</span></td>
+      <td style="font-size:0.8rem;color:var(--text-muted)">${fmtDate(u.joined)}</td>
+      <td style="font-weight:600;color:var(--text-primary)">${u.orders}</td>
+      <td style="font-weight:700;color:var(--text-primary)">$${u.revenue.toLocaleString()}</td>
+      <td>
+        <div class="row-actions" style="justify-content:flex-end">
+          <button class="row-action-btn success" onclick="openEditModal(${u.id})" data-tooltip="Edit"><i class="fa-solid fa-pen"></i></button>
+          <button class="row-action-btn" onclick="NexDash.showToast('Viewing ${u.name}','info')" data-tooltip="View"><i class="fa-solid fa-eye"></i></button>
+          <button class="row-action-btn danger" onclick="openDeleteModal(${u.id})" data-tooltip="Delete"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+
+  /* Pagination info */
+  const from = start + 1, to = Math.min(start + PAGE_SIZE, total);
+  pInfo.textContent = `Showing ${from}–${to} of ${total} users`;
+
+  /* Pagination buttons */
+  let html = `<button class="pg-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}><i class="fa-solid fa-chevron-left"></i></button>`;
+  const range = buildPageRange(currentPage, totalPages);
+  range.forEach(p => {
+    if (p === '…') html += `<button class="pg-btn" disabled>…</button>`;
+    else html += `<button class="pg-btn ${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+  });
+  html += `<button class="pg-btn" onclick="goPage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}><i class="fa-solid fa-chevron-right"></i></button>`;
+  pBtns.innerHTML = html;
+
+  /* Select-all state */
+  const pageIds = pageUsers.map(u=>u.id);
+  const allSelected = pageIds.every(id => selectedIds.has(id));
+  document.getElementById('selectAll').checked = allSelected && pageIds.length > 0;
+  document.getElementById('selectAll').indeterminate = !allSelected && pageIds.some(id => selectedIds.has(id));
+
+  updateBulkBar();
+  NexDash.initTooltips && setTimeout(() => NexDash.initTooltips?.(), 50);
+}
+
+function buildPageRange(cur, total) {
+  if (total <= 7) return Array.from({length:total},(_,i)=>i+1);
+  if (cur <= 4) return [1,2,3,4,5,'…',total];
+  if (cur >= total-3) return [1,'…',total-4,total-3,total-2,total-1,total];
+  return [1,'…',cur-1,cur,cur+1,'…',total];
+}
+
+function goPage(p) {
+  const totalPages = Math.ceil(filteredUsers.length / PAGE_SIZE);
+  if (p < 1 || p > totalPages) return;
+  currentPage = p;
+  renderTable();
+}
+
+/* ── Filters ── */
+function applyFilters() {
+  const q     = document.getElementById('userSearch').value.toLowerCase();
+  const st    = document.getElementById('statusFilter').value;
+  const role  = document.getElementById('roleFilter').value;
+  filteredUsers = users.filter(u => {
+    const matchQ    = !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+    const matchSt   = !st   || u.status === st;
+    const matchRole = !role || u.role   === role;
+    return matchQ && matchSt && matchRole;
+  });
+  if (sortKey) applySortTo(filteredUsers, sortKey, sortDir);
+  currentPage = 1;
+  renderTable();
+}
+
+/* ── Sorting ── */
+function sortTable(key, th) {
+  const allTh = document.querySelectorAll('#userTable thead th');
+  allTh.forEach(t => { t.classList.remove('sort-asc','sort-desc'); });
+  if (sortKey === key) { sortDir = sortDir === 'asc' ? 'desc' : 'asc'; }
+  else { sortKey = key; sortDir = 'asc'; }
+  th.classList.add('sort-' + sortDir);
+  th.querySelector('.sort-icon').innerHTML = sortDir === 'asc'
+    ? '<i class="fa-solid fa-sort-up"></i>'
+    : '<i class="fa-solid fa-sort-down"></i>';
+  applySortTo(filteredUsers, sortKey, sortDir);
+  currentPage = 1;
+  renderTable();
+}
+
+function applySortTo(arr, key, dir) {
+  arr.sort((a, b) => {
+    let va = a[key], vb = b[key];
+    if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+    if (va < vb) return dir === 'asc' ? -1 : 1;
+    if (va > vb) return dir === 'asc' ? 1 : -1;
+    return 0;
+  });
+}
+
+/* ── Selection ── */
+function toggleSelectAll(cb) {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageUsers = filteredUsers.slice(start, start + PAGE_SIZE);
+  pageUsers.forEach(u => cb.checked ? selectedIds.add(u.id) : selectedIds.delete(u.id));
+  renderTable();
+}
+
+function toggleRow(id, cb) {
+  cb.checked ? selectedIds.add(id) : selectedIds.delete(id);
+  document.getElementById('row-' + id)?.classList.toggle('selected', cb.checked);
+  updateBulkBar();
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageIds = filteredUsers.slice(start, start + PAGE_SIZE).map(u=>u.id);
+  const allSel = pageIds.every(id => selectedIds.has(id));
+  document.getElementById('selectAll').checked = allSel;
+  document.getElementById('selectAll').indeterminate = !allSel && pageIds.some(id => selectedIds.has(id));
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById('bulkBar');
+  const cnt = document.getElementById('bulkCount');
+  bar.classList.toggle('visible', selectedIds.size > 0);
+  cnt.textContent = selectedIds.size;
+}
+
+function bulkAction(action) {
+  const count = selectedIds.size;
+  if (action === 'delete') {
+    users = users.filter(u => !selectedIds.has(u.id));
+    NexDash.showToast(`${count} user(s) deleted`, 'danger');
+  } else if (action === 'activate') {
+    users.forEach(u => { if (selectedIds.has(u.id)) u.status = 'Active'; });
+    NexDash.showToast(`${count} user(s) activated`, 'success');
+  } else if (action === 'deactivate') {
+    users.forEach(u => { if (selectedIds.has(u.id)) u.status = 'Inactive'; });
+    NexDash.showToast(`${count} user(s) deactivated`, 'info');
+  }
+  selectedIds.clear();
+  applyFilters();
+}
+
+/* ── Add Modal ── */
+function openAddModal() {
+  editTargetId = null;
+  document.getElementById('modalTitle').textContent = 'Add New User';
+  document.getElementById('mFirstName').value = '';
+  document.getElementById('mLastName').value  = '';
+  document.getElementById('mEmail').value     = '';
+  document.getElementById('mRole').value      = 'Editor';
+  document.getElementById('mStatus').value    = 'Active';
+  document.getElementById('userModal').classList.add('open');
+}
+
+function openEditModal(id) {
+  const u = users.find(u => u.id === id);
+  if (!u) return;
+  editTargetId = id;
+  const parts = u.name.split(' ');
+  document.getElementById('modalTitle').textContent = 'Edit User';
+  document.getElementById('mFirstName').value = parts[0] || '';
+  document.getElementById('mLastName').value  = parts.slice(1).join(' ') || '';
+  document.getElementById('mEmail').value     = u.email;
+  document.getElementById('mRole').value      = u.role;
+  document.getElementById('mStatus').value    = u.status;
+  document.getElementById('userModal').classList.add('open');
+}
+
+function closeUserModal() { document.getElementById('userModal').classList.remove('open'); }
+
+function saveUser() {
+  const fn = document.getElementById('mFirstName').value.trim();
+  const ln = document.getElementById('mLastName').value.trim();
+  const em = document.getElementById('mEmail').value.trim();
+  const ro = document.getElementById('mRole').value;
+  const st = document.getElementById('mStatus').value;
+  if (!fn || !em) { NexDash.showToast('Name and email are required', 'warning'); return; }
+  const name = (fn + ' ' + ln).trim();
+  if (editTargetId) {
+    const u = users.find(u => u.id === editTargetId);
+    Object.assign(u, { name, email: em, role: ro, status: st });
+    NexDash.showToast(`${name} updated successfully`, 'success');
+  } else {
+    const newId = Math.max(...users.map(u=>u.id)) + 1;
+    users.push({ id:newId, name, email:em, role:ro, status:st, joined:new Date().toISOString().slice(0,10), orders:0, revenue:0 });
+    NexDash.showToast(`${name} added successfully`, 'success');
+  }
+  closeUserModal();
+  applyFilters();
+}
+
+/* ── Delete Modal ── */
+function openDeleteModal(id) {
+  deleteTargetId = id;
+  const u = users.find(u => u.id === id);
+  document.getElementById('deleteUserName').textContent = u?.name || 'this user';
+  document.getElementById('deleteModal').classList.add('open');
+}
+function closeDeleteModal() { document.getElementById('deleteModal').classList.remove('open'); }
+function confirmDelete() {
+  if (!deleteTargetId) return;
+  const u = users.find(u => u.id === deleteTargetId);
+  users = users.filter(u => u.id !== deleteTargetId);
+  selectedIds.delete(deleteTargetId);
+  deleteTargetId = null;
+  closeDeleteModal();
+  NexDash.showToast(`${u?.name} deleted`, 'danger');
+  applyFilters();
+}
+
+/* Close modals on overlay click */
+['userModal','deleteModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+/* ── CSV Export ── */
+function exportCSV() {
+  const headers = ['ID','Name','Email','Role','Status','Joined','Orders','Revenue'];
+  const rows = filteredUsers.map(u => [u.id,u.name,u.email,u.role,u.status,u.joined,u.orders,'$'+u.revenue]);
+  const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'nexdash-users.csv';
+  a.click();
+  NexDash.showToast('CSV exported successfully!', 'success');
+}
+
+/* Init */
+applyFilters();
+</script>
+</body>
+</html>

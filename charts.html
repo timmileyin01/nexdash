@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexDash — Charts</title>
+  <link rel="stylesheet" href="assets/css/themes.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script>
+    (function () {
+      const t = localStorage.getItem('nexdash-theme');
+      if (t && t !== 'default') document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    .chart-card { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:20px; transition:var(--transition); }
+    .chart-card:hover { border-color:var(--accent); box-shadow:var(--shadow); }
+    .chart-card-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:18px; gap:12px; flex-wrap:wrap; }
+    .chart-card-title { font-size:0.95rem; font-weight:600; color:var(--text-primary); }
+    .chart-card-subtitle { font-size:0.78rem; color:var(--text-muted); margin-top:2px; }
+    .chart-controls { display:flex; gap:6px; flex-wrap:wrap; }
+    .ctrl-btn {
+      padding:5px 12px; border-radius:100px; font-size:0.75rem; font-weight:600;
+      border:1px solid var(--border); background:none; color:var(--text-secondary);
+      cursor:pointer; transition:var(--transition); font-family:var(--font-main);
+    }
+    .ctrl-btn:hover, .ctrl-btn.active {
+      background:var(--accent); border-color:var(--accent); color:#fff;
+    }
+    .chart-wrap { position:relative; }
+
+    /* Stats strip */
+    .stats-strip {
+      display:grid; grid-template-columns:repeat(4,1fr);
+      gap:0; border:1px solid var(--border);
+      border-radius:var(--radius); overflow:hidden; margin-bottom:24px;
+    }
+    .strip-item {
+      padding:16px 20px; border-right:1px solid var(--border);
+      text-align:center;
+    }
+    .strip-item:last-child { border-right:none; }
+    .strip-val { font-size:1.4rem; font-weight:700; color:var(--text-primary); letter-spacing:-0.02em; }
+    .strip-lbl { font-size:0.75rem; color:var(--text-muted); margin-top:2px; }
+    .strip-delta { font-size:0.72rem; margin-top:4px; font-weight:600; }
+
+    /* Legend pill */
+    .legend-row { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:14px; }
+    .legend-pill { display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--text-secondary); }
+    .legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .legend-line { width:18px; height:3px; border-radius:2px; flex-shrink:0; }
+
+    /* Gauge */
+    .gauge-wrap { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 0; }
+    .gauge-label { font-size:0.8rem; color:var(--text-secondary); }
+    .gauge-val { font-size:1.6rem; font-weight:700; color:var(--text-primary); }
+
+    /* Dropdown */
+    .dropdown-wrapper { position:relative; }
+    .dropdown-menu {
+      position:absolute; top:calc(100% + 8px); right:0;
+      background:var(--bg-card); border:1px solid var(--border);
+      border-radius:var(--radius); padding:6px; min-width:150px;
+      box-shadow:var(--shadow); opacity:0; visibility:hidden;
+      transform:translateY(-6px); transition:var(--transition); z-index:500;
+    }
+    .dropdown-menu.open { opacity:1; visibility:visible; transform:translateY(0); }
+    .dropdown-item {
+      display:flex; align-items:center; gap:8px; padding:8px 12px;
+      border-radius:6px; font-size:0.83rem; color:var(--text-secondary);
+      cursor:pointer; transition:var(--transition); text-decoration:none;
+    }
+    .dropdown-item:hover { background:var(--bg-hover); color:var(--text-primary); }
+    .dropdown-divider { height:1px; background:var(--border); margin:4px 0; }
+
+    @media(max-width:768px) {
+      .stats-strip { grid-template-columns:repeat(2,1fr); }
+      .stats-strip .strip-item:nth-child(2) { border-right:none; }
+      .strip-item { padding:12px; }
+      .chart-card-header { gap:8px; }
+    }
+    @media(max-width:480px) {
+      .stats-strip { grid-template-columns:1fr 1fr; }
+      .strip-val { font-size:1.1rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">N</div>
+      <div class="logo-text">Nex<span>Dash</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <a class="nav-item" href="index.html"><span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>Dashboard</a>
+      <a class="nav-item active" href="charts.html"><span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>Charts</a>
+      <a class="nav-item" href="tables.html"><span class="nav-icon"><i class="fa-solid fa-table"></i></span>Tables</a>
+      <div class="nav-section-label">Pages</div>
+      <a class="nav-item" href="profile.html"><span class="nav-icon"><i class="fa-solid fa-user"></i></span>Profile</a>
+      <a class="nav-item" href="settings.html"><span class="nav-icon"><i class="fa-solid fa-gear"></i></span>Settings</a>
+      <div class="nav-section-label">Auth</div>
+      <a class="nav-item" href="login.html"><span class="nav-icon"><i class="fa-solid fa-right-to-bracket"></i></span>Login</a>
+      <a class="nav-item" href="register.html"><span class="nav-icon"><i class="fa-solid fa-user-plus"></i></span>Register</a>
+      <a class="nav-item" href="404.html"><span class="nav-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>404 Page</a>
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-bell"></i></span>Notifications<span class="nav-badge">4</span></a>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-circle-question"></i></span>Help</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar">AD</div>
+        <div class="user-info">
+          <div class="user-name">Alex Dawson</div>
+          <div class="user-role">Administrator</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-overlay"></div>
+
+  <!-- MAIN -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle"><i class="fa-solid fa-bars"></i></button>
+        <span class="topbar-title">Charts & Analytics</span>
+        <div class="search-bar">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" placeholder="Search… (Ctrl+K)" />
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn" data-tooltip="Notifications"><i class="fa-solid fa-bell"></i><span class="badge"></span></button>
+        <button class="topbar-btn" data-tooltip="Download all charts" onclick="NexDash.showToast('Charts exported as PNG!','success')"><i class="fa-solid fa-download"></i></button>
+        <button class="theme-btn" data-action="toggle-theme"><i class="fa-solid fa-palette"></i><span class="theme-btn-label">Theme</span></button>
+        <div class="dropdown-wrapper">
+          <button class="topbar-btn" data-dropdown="user-menu">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:0.72rem;">AD</div>
+          </button>
+          <div class="dropdown-menu" id="user-menu">
+            <a class="dropdown-item" href="profile.html"><i class="fa-solid fa-user"></i> Profile</a>
+            <a class="dropdown-item" href="settings.html"><i class="fa-solid fa-gear"></i> Settings</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="login.html" style="color:var(--danger)"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <div class="page-header">
+        <h1 class="page-title">Charts & Analytics</h1>
+        <p class="page-subtitle">Visualise your data with 6 fully themed, interactive chart types.</p>
+      </div>
+
+      <!-- STATS STRIP -->
+      <div class="stats-strip animate-on-scroll">
+        <div class="strip-item">
+          <div class="strip-val" data-count="248100" data-prefix="">248,100</div>
+          <div class="strip-lbl">Total Page Views</div>
+          <div class="strip-delta" style="color:var(--success)">↑ 14.2% vs last month</div>
+        </div>
+        <div class="strip-item">
+          <div class="strip-val">4m 32s</div>
+          <div class="strip-lbl">Avg. Session Duration</div>
+          <div class="strip-delta" style="color:var(--success)">↑ 6.8%</div>
+        </div>
+        <div class="strip-item">
+          <div class="strip-val">32.4%</div>
+          <div class="strip-lbl">Bounce Rate</div>
+          <div class="strip-delta" style="color:var(--danger)">↑ 1.2%</div>
+        </div>
+        <div class="strip-item">
+          <div class="strip-val" data-count="3924">3,924</div>
+          <div class="strip-lbl">Conversions</div>
+          <div class="strip-delta" style="color:var(--success)">↑ 9.4%</div>
+        </div>
+      </div>
+
+      <!-- ROW 1: Line + Bar -->
+      <div class="grid-cols-2 mb-6">
+
+        <!-- Multi-line chart -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">User Growth</div>
+              <div class="chart-card-subtitle">New vs returning users — 12 months</div>
+            </div>
+            <div class="chart-controls">
+              <button class="ctrl-btn active" onclick="setLineRange(this,'12m')">12M</button>
+              <button class="ctrl-btn" onclick="setLineRange(this,'6m')">6M</button>
+              <button class="ctrl-btn" onclick="setLineRange(this,'3m')">3M</button>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="lineChart" height="160"></canvas></div>
+          <div class="legend-row">
+            <div class="legend-pill"><span class="legend-line" style="background:var(--chart-1)"></span>New Users</div>
+            <div class="legend-pill"><span class="legend-line" style="background:var(--chart-2);opacity:0.7"></span>Returning</div>
+          </div>
+        </div>
+
+        <!-- Bar chart -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Revenue by Channel</div>
+              <div class="chart-card-subtitle">Monthly breakdown — grouped bars</div>
+            </div>
+            <div class="chart-controls">
+              <button class="ctrl-btn active" onclick="setBarMode(this,'grouped')">Grouped</button>
+              <button class="ctrl-btn" onclick="setBarMode(this,'stacked')">Stacked</button>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="barChart" height="160"></canvas></div>
+          <div class="legend-row">
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-1)"></span>Online</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-2)"></span>In-Store</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-3)"></span>Partner</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 2: Radar + Polar -->
+      <div class="grid-cols-2 mb-6">
+
+        <!-- Radar -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Product Performance Radar</div>
+              <div class="chart-card-subtitle">Six KPIs across two products</div>
+            </div>
+            <div class="chart-controls">
+              <button class="ctrl-btn active" onclick="toggleRadarDataset(this,0)">Product A</button>
+              <button class="ctrl-btn active" onclick="toggleRadarDataset(this,1)">Product B</button>
+            </div>
+          </div>
+          <div class="chart-wrap" style="max-width:320px;margin:0 auto">
+            <canvas id="radarChart"></canvas>
+          </div>
+          <div class="legend-row" style="justify-content:center">
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-1)"></span>Product A</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-2)"></span>Product B</div>
+          </div>
+        </div>
+
+        <!-- Polar Area -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Category Distribution</div>
+              <div class="chart-card-subtitle">Sales share by product category</div>
+            </div>
+          </div>
+          <div class="chart-wrap" style="max-width:300px;margin:0 auto">
+            <canvas id="polarChart"></canvas>
+          </div>
+          <div class="legend-row" style="justify-content:center;flex-wrap:wrap">
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-1)"></span>Electronics</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-2)"></span>Apparel</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-3)"></span>Home</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-4)"></span>Sports</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-5)"></span>Beauty</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 3: Bubble + Scatter -->
+      <div class="grid-cols-2 mb-6">
+
+        <!-- Bubble Chart -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Campaign Performance</div>
+              <div class="chart-card-subtitle">Reach × Engagement × Conversions (bubble size)</div>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="bubbleChart" height="160"></canvas></div>
+          <div class="legend-row">
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-1)"></span>Social</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-2)"></span>Email</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-3)"></span>SEO</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-4)"></span>Paid</div>
+          </div>
+        </div>
+
+        <!-- Scatter Chart -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Price vs. Rating Scatter</div>
+              <div class="chart-card-subtitle">Product price correlation with customer rating</div>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="scatterChart" height="160"></canvas></div>
+          <div class="legend-row">
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-1)"></span>Category A</div>
+            <div class="legend-pill"><span class="legend-dot" style="background:var(--chart-2)"></span>Category B</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 4: Horizontal Bar + Doughnut with centre stat -->
+      <div class="grid-2-1 mb-6">
+
+        <!-- Horizontal Bar -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Top Traffic Sources</div>
+              <div class="chart-card-subtitle">Sessions by acquisition channel</div>
+            </div>
+            <div class="chart-controls">
+              <button class="ctrl-btn active" onclick="sortHBar(this,'desc')">↓ Desc</button>
+              <button class="ctrl-btn" onclick="sortHBar(this,'asc')">↑ Asc</button>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="hbarChart" height="180"></canvas></div>
+        </div>
+
+        <!-- Doughnut with centre label -->
+        <div class="chart-card animate-on-scroll">
+          <div class="chart-card-header">
+            <div>
+              <div class="chart-card-title">Device Split</div>
+              <div class="chart-card-subtitle">Sessions by device type</div>
+            </div>
+          </div>
+          <div style="position:relative;max-width:200px;margin:0 auto 16px;">
+            <canvas id="deviceDonut"></canvas>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
+              <div style="font-size:1.4rem;font-weight:700;color:var(--text-primary)">58%</div>
+              <div style="font-size:0.7rem;color:var(--text-muted)">Mobile</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.82rem">
+              <span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:var(--chart-1);display:inline-block"></span><span style="color:var(--text-secondary)">Mobile</span></span>
+              <div style="display:flex;align-items:center;gap:8px"><div class="progress" style="width:80px"><div class="progress-bar" style="width:58%"></div></div><span style="color:var(--text-primary);font-weight:600;min-width:30px;text-align:right">58%</span></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.82rem">
+              <span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:var(--chart-2);display:inline-block"></span><span style="color:var(--text-secondary)">Desktop</span></span>
+              <div style="display:flex;align-items:center;gap:8px"><div class="progress" style="width:80px"><div class="progress-bar" style="width:32%;background:var(--chart-2)"></div></div><span style="color:var(--text-primary);font-weight:600;min-width:30px;text-align:right">32%</span></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.82rem">
+              <span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:var(--chart-3);display:inline-block"></span><span style="color:var(--text-secondary)">Tablet</span></span>
+              <div style="display:flex;align-items:center;gap:8px"><div class="progress" style="width:80px"><div class="progress-bar" style="width:10%;background:var(--chart-3)"></div></div><span style="color:var(--text-primary);font-weight:600;min-width:30px;text-align:right">10%</span></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- THEME MODAL -->
+<div class="modal-overlay">
+  <div class="theme-picker">
+    <div class="theme-picker-title"><i class="fa-solid fa-palette" style="color:var(--accent)"></i> Choose a Theme</div>
+    <div class="theme-grid"></div>
+    <div class="divider"></div>
+    <div style="font-size:0.72rem;color:var(--text-muted);text-align:center">Theme is saved automatically across all pages</div>
+  </div>
+</div>
+
+<script src="assets/js/theme-switcher.js"></script>
+<script>
+/* Helpers */
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const c = () => ({
+  c1: css('--chart-1'), c2: css('--chart-2'), c3: css('--chart-3'),
+  c4: css('--chart-4'), c5: css('--chart-5'),
+  grid: css('--border'), text: css('--text-muted'),
+  card: css('--bg-card'), border: css('--border'), textPrimary: css('--text-primary')
+});
+
+const baseTooltip = () => ({
+  backgroundColor: css('--bg-card'),
+  borderColor: css('--border'),
+  borderWidth: 1,
+  titleColor: css('--text-primary'),
+  bodyColor: css('--text-secondary'),
+  padding: 10
+});
+
+const baseScales = () => ({
+  x: { grid:{ color: css('--border')+'55', drawBorder:false }, ticks:{ color: css('--text-muted'), font:{size:11} } },
+  y: { grid:{ color: css('--border')+'55', drawBorder:false }, ticks:{ color: css('--text-muted'), font:{size:11} } }
+});
+
+/* ── LINE CHART ── */
+const lineLabels12 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const lineNew12    = [820,940,1100,1280,1450,1620,1750,1900,2100,2300,2500,2800];
+const lineRet12    = [320,380,420,460,520,580,640,710,780,850,920,1020];
+
+let lineChart;
+function buildLine(labels, newD, retD) {
+  const col = c();
+  if (lineChart) lineChart.destroy();
+  lineChart = new Chart(document.getElementById('lineChart'), {
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        { label:'New Users', data:newD, borderColor:col.c1, backgroundColor:col.c1+'22', tension:0.4, fill:true, pointBackgroundColor:col.c1, pointRadius:3, borderWidth:2 },
+        { label:'Returning', data:retD, borderColor:col.c2, backgroundColor:col.c2+'11', tension:0.4, fill:true, pointBackgroundColor:col.c2, pointRadius:3, borderWidth:2, borderDash:[5,3] }
+      ]
+    },
+    options:{
+      responsive:true, interaction:{intersect:false,mode:'index'},
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip() } },
+      scales: baseScales()
+    }
+  });
+}
+buildLine(lineLabels12, lineNew12, lineRet12);
+
+function setLineRange(btn, range) {
+  document.querySelectorAll('#lineChart').forEach(()=>{});
+  btn.closest('.chart-controls').querySelectorAll('.ctrl-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const slices = {  '12m':12, '6m':6, '3m':3 };
+  const n = slices[range];
+  buildLine(lineLabels12.slice(-n), lineNew12.slice(-n), lineRet12.slice(-n));
+}
+
+/* ── BAR CHART ── */
+const barLabels = ['Jan','Feb','Mar','Apr','May','Jun'];
+const barOnline  = [32000,28000,41000,37000,52000,48000];
+const barStore   = [18000,21000,19000,24000,22000,26000];
+const barPartner = [8000,9500,11000,9000,13000,14500];
+let barChart;
+function buildBar(stacked) {
+  const col = c();
+  if (barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('barChart'), {
+    type:'bar',
+    data:{
+      labels:barLabels,
+      datasets:[
+        { label:'Online',  data:barOnline,  backgroundColor:col.c1+'cc', borderRadius:4, borderSkipped:false },
+        { label:'In-Store',data:barStore,   backgroundColor:col.c2+'cc', borderRadius:4, borderSkipped:false },
+        { label:'Partner', data:barPartner, backgroundColor:col.c3+'cc', borderRadius:4, borderSkipped:false }
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip(), callbacks:{ label: ctx=>' $'+ctx.raw.toLocaleString() } } },
+      scales:{
+        x:{ stacked, grid:{display:false}, ticks:{ color:css('--text-muted'), font:{size:11} } },
+        y:{ stacked, grid:{ color:css('--border')+'55', drawBorder:false }, ticks:{ color:css('--text-muted'), font:{size:11}, callback: v=>'$'+(v/1000)+'k' } }
+      }
+    }
+  });
+}
+buildBar(false);
+function setBarMode(btn, mode) {
+  btn.closest('.chart-controls').querySelectorAll('.ctrl-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildBar(mode==='stacked');
+}
+
+/* ── RADAR CHART ── */
+let radarChart;
+(function() {
+  const col = c();
+  radarChart = new Chart(document.getElementById('radarChart'), {
+    type:'radar',
+    data:{
+      labels:['Quality','Support','Price','UX','Speed','Reliability'],
+      datasets:[
+        { label:'Product A', data:[88,72,65,90,80,85], borderColor:col.c1, backgroundColor:col.c1+'33', pointBackgroundColor:col.c1, borderWidth:2 },
+        { label:'Product B', data:[70,85,78,68,92,74], borderColor:col.c2, backgroundColor:col.c2+'22', pointBackgroundColor:col.c2, borderWidth:2 }
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip() } },
+      scales:{
+        r:{
+          grid:{ color:css('--border')+'88' },
+          ticks:{ color:css('--text-muted'), backdropColor:'transparent', font:{size:10} },
+          pointLabels:{ color:css('--text-secondary'), font:{size:11} },
+          min:0, max:100
+        }
+      }
+    }
+  });
+})();
+
+function toggleRadarDataset(btn, idx) {
+  btn.classList.toggle('active');
+  const ds = radarChart.data.datasets[idx];
+  ds.hidden = !ds.hidden;
+  radarChart.update();
+}
+
+/* ── POLAR AREA ── */
+(function() {
+  const col = c();
+  new Chart(document.getElementById('polarChart'), {
+    type:'polarArea',
+    data:{
+      labels:['Electronics','Apparel','Home','Sports','Beauty'],
+      datasets:[{ data:[38,24,18,12,8], backgroundColor:[col.c1+'cc',col.c2+'cc',col.c3+'cc',col.c4+'cc',col.c5+'cc'], borderWidth:0 }]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip(), callbacks:{ label: ctx=>' '+ctx.raw+'%' } } },
+      scales:{ r:{ grid:{ color:css('--border')+'88' }, ticks:{ display:false } } }
+    }
+  });
+})();
+
+/* ── BUBBLE CHART ── */
+(function() {
+  const col = c();
+  new Chart(document.getElementById('bubbleChart'), {
+    type:'bubble',
+    data:{
+      datasets:[
+        { label:'Social', data:[{x:40,y:65,r:18},{x:55,y:72,r:12},{x:32,y:58,r:8}], backgroundColor:col.c1+'99', borderColor:col.c1 },
+        { label:'Email',  data:[{x:70,y:45,r:14},{x:85,y:60,r:20},{x:60,y:38,r:9}], backgroundColor:col.c2+'99', borderColor:col.c2 },
+        { label:'SEO',    data:[{x:20,y:80,r:22},{x:35,y:90,r:10},{x:50,y:75,r:16}], backgroundColor:col.c3+'99', borderColor:col.c3 },
+        { label:'Paid',   data:[{x:80,y:30,r:11},{x:90,y:50,r:17},{x:75,y:42,r:8}], backgroundColor:col.c4+'99', borderColor:col.c4 }
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip(), callbacks:{ label: ctx=>`Reach:${ctx.raw.x} Eng:${ctx.raw.y} Conv:${ctx.raw.r}` } } },
+      scales: baseScales()
+    }
+  });
+})();
+
+/* ── SCATTER CHART ── */
+(function() {
+  const col = c();
+  const rnd = (min,max) => +(Math.random()*(max-min)+min).toFixed(1);
+  const catA = Array.from({length:20},()=>({x:rnd(10,200), y:rnd(2,5)}));
+  const catB = Array.from({length:20},()=>({x:rnd(50,400), y:rnd(1.5,4.5)}));
+  new Chart(document.getElementById('scatterChart'), {
+    type:'scatter',
+    data:{
+      datasets:[
+        { label:'Category A', data:catA, backgroundColor:col.c1+'bb', pointRadius:5 },
+        { label:'Category B', data:catB, backgroundColor:col.c2+'bb', pointRadius:5 }
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip(), callbacks:{ label: ctx=>`$${ctx.raw.x} — ⭐ ${ctx.raw.y}` } } },
+      scales:{
+        x:{ ...baseScales().x, title:{ display:true, text:'Price ($)', color:css('--text-muted'), font:{size:11} } },
+        y:{ ...baseScales().y, title:{ display:true, text:'Rating', color:css('--text-muted'), font:{size:11} }, min:0, max:5.5 }
+      }
+    }
+  });
+})();
+
+/* ── HORIZONTAL BAR ── */
+const hbarData = {
+  labels:['Google Organic','Direct','Social Media','Email','Paid Search','Referral','YouTube'],
+  values:[42800,28400,19600,14200,11800,8600,5200]
+};
+let hbarChart;
+function buildHBar(sorted) {
+  const col = c();
+  const zipped = hbarData.labels.map((l,i)=>({l,v:hbarData.values[i]}));
+  zipped.sort((a,b)=> sorted==='asc' ? a.v-b.v : b.v-a.v);
+  if (hbarChart) hbarChart.destroy();
+  hbarChart = new Chart(document.getElementById('hbarChart'), {
+    type:'bar',
+    data:{
+      labels: zipped.map(z=>z.l),
+      datasets:[{ label:'Sessions', data:zipped.map(z=>z.v),
+        backgroundColor:[col.c1,col.c2,col.c3,col.c4,col.c5,col.c1+'88',col.c2+'88'].map(c=>c+'cc'),
+        borderRadius:4, borderSkipped:false }]
+    },
+    options:{
+      indexAxis:'y', responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip(), callbacks:{ label: ctx=>' '+ctx.raw.toLocaleString()+' sessions' } } },
+      scales:{
+        x:{ grid:{ color:css('--border')+'55', drawBorder:false }, ticks:{ color:css('--text-muted'), font:{size:11}, callback:v=>(v/1000)+'k' } },
+        y:{ grid:{display:false}, ticks:{ color:css('--text-secondary'), font:{size:11} } }
+      }
+    }
+  });
+}
+buildHBar('desc');
+function sortHBar(btn, dir) {
+  btn.closest('.chart-controls').querySelectorAll('.ctrl-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildHBar(dir);
+}
+
+/* ── DEVICE DONUT ── */
+(function() {
+  const col = c();
+  new Chart(document.getElementById('deviceDonut'), {
+    type:'doughnut',
+    data:{
+      labels:['Mobile','Desktop','Tablet'],
+      datasets:[{ data:[58,32,10], backgroundColor:[col.c1,col.c2,col.c3], borderWidth:0, hoverOffset:4 }]
+    },
+    options:{
+      cutout:'72%',
+      plugins:{ legend:{display:false}, tooltip:{ ...baseTooltip(), callbacks:{ label: ctx=>' '+ctx.raw+'%' } } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

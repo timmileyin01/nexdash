@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexDash — Settings</title>
+  <link rel="stylesheet" href="assets/css/themes.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script>
+    (function () {
+      const t = localStorage.getItem('nexdash-theme');
+      if (t && t !== 'default') document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    /* Settings layout */
+    .settings-layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Settings nav */
+    .settings-nav {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+    }
+    .settings-nav-header {
+      padding: 16px 16px 10px;
+      font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .settings-nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 16px; cursor: pointer;
+      font-size: 0.85rem; font-weight: 500;
+      color: var(--text-secondary); border: none; background: none;
+      width: 100%; text-align: left; transition: var(--transition);
+      font-family: var(--font-main); border-left: 3px solid transparent;
+    }
+    .settings-nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .settings-nav-item.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); }
+    .settings-nav-item i { width: 18px; text-align: center; font-size: 0.9rem; }
+
+    /* Settings panels */
+    .settings-panel { display: none; }
+    .settings-panel.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+    /* Section inside settings */
+    .settings-section {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; margin-bottom: 20px;
+    }
+    .settings-section:last-child { margin-bottom: 0; }
+    .settings-section-header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .settings-section-title { font-size: 0.9rem; font-weight: 700; color: var(--text-primary); }
+    .settings-section-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+    .settings-section-body { padding: 20px; }
+
+    /* Setting row */
+    .setting-row {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .setting-row:first-child { padding-top: 0; }
+    .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .setting-info { flex: 1; min-width: 0; }
+    .setting-label { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
+    .setting-desc { font-size: 0.78rem; color: var(--text-muted); margin-top: 3px; line-height: 1.5; }
+    .setting-control { flex-shrink: 0; display: flex; align-items: center; }
+
+    /* Danger zone */
+    .danger-zone { border-color: var(--danger) !important; }
+    .danger-zone .settings-section-header { border-bottom-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.04); }
+
+    /* Plan card */
+    .plan-current {
+      background: var(--accent-soft); border: 2px solid var(--accent);
+      border-radius: var(--radius); padding: 16px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .plan-name { font-size: 1rem; font-weight: 700; color: var(--accent); }
+    .plan-details { font-size: 0.8rem; color: var(--text-secondary); margin-top: 3px; }
+
+    /* Plan comparison */
+    .plan-compare {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px;
+    }
+    .plan-option {
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 16px; text-align: center; cursor: pointer; transition: var(--transition);
+    }
+    .plan-option:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .plan-option.current { border-color: var(--accent); background: var(--accent-soft); }
+    .plan-option-name { font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+    .plan-option-price { font-size: 1.2rem; font-weight: 700; color: var(--accent); }
+    .plan-option-period { font-size: 0.72rem; color: var(--text-muted); }
+    .plan-option-features { margin-top: 10px; font-size: 0.75rem; color: var(--text-secondary); text-align: left; display: flex; flex-direction: column; gap: 4px; }
+    .plan-feature { display: flex; align-items: center; gap: 5px; }
+    .plan-feature .fa-check { color: var(--success); }
+    .plan-feature .fa-xmark { color: var(--text-muted); opacity: 0.4; }
+
+    /* Invoice row */
+    .invoice-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 0; border-bottom: 1px solid var(--border); gap: 12px;
+    }
+    .invoice-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .invoice-date { font-size: 0.82rem; color: var(--text-secondary); }
+    .invoice-amount { font-size: 0.88rem; font-weight: 700; color: var(--text-primary); }
+
+    /* Appearance theme grid */
+    .appearance-themes {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    }
+    .appearance-theme {
+      border: 2px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px 8px; text-align: center; cursor: pointer; transition: var(--transition);
+    }
+    .appearance-theme:hover, .appearance-theme.active { border-color: var(--accent); }
+    .appearance-theme.active { background: var(--accent-soft); }
+    .at-preview {
+      height: 36px; border-radius: 6px; margin-bottom: 6px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .at-top { flex: 1; }
+    .at-bottom { height: 45%; display: flex; }
+    .at-bl { flex: 1; } .at-br { flex: 2; }
+    .at-label { font-size: 0.65rem; font-weight: 600; color: var(--text-muted); }
+    .appearance-theme.active .at-label { color: var(--accent); }
+
+    /* 2FA setup */
+    .twofa-code {
+      display: flex; gap: 8px; margin: 16px 0; justify-content: center;
+    }
+    .twofa-digit {
+      width: 44px; height: 52px; border-radius: var(--radius-sm);
+      border: 2px solid var(--border); background: var(--bg-primary);
+      color: var(--text-primary); font-size: 1.3rem; font-weight: 700;
+      text-align: center; font-family: var(--font-mono); outline: none;
+      transition: var(--transition);
+    }
+    .twofa-digit:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+    /* Dropdown */
+    .dropdown-wrapper { position: relative; }
+    .dropdown-menu {
+      position: absolute; top: calc(100% + 8px); right: 0;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 6px; min-width: 160px;
+      box-shadow: var(--shadow); opacity: 0; visibility: hidden;
+      transform: translateY(-6px); transition: var(--transition); z-index: 500;
+    }
+    .dropdown-menu.open { opacity: 1; visibility: visible; transform: translateY(0); }
+    .dropdown-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      border-radius: 6px; font-size: 0.83rem; color: var(--text-secondary);
+      cursor: pointer; transition: var(--transition); text-decoration: none;
+    }
+    .dropdown-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .dropdown-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    @media (max-width: 900px) {
+      .settings-layout { grid-template-columns: 1fr; }
+      .settings-nav { position: static; display: flex; flex-wrap: wrap; overflow-x: auto; }
+      .settings-nav-header { display: none; }
+      .settings-nav-item { border-left: none; border-bottom: 3px solid transparent; white-space: nowrap; }
+      .settings-nav-item.active { border-bottom-color: var(--accent); border-left: none; }
+      .appearance-themes { grid-template-columns: repeat(3,1fr); }
+      .plan-compare { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      .settings-section-body { padding: 16px; }
+      .setting-row { flex-direction: column; gap: 10px; }
+      .appearance-themes { grid-template-columns: repeat(2,1fr); }
+      .twofa-digit { width: 36px; height: 44px; font-size: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">N</div>
+      <div class="logo-text">Nex<span>Dash</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <a class="nav-item" href="index.html"><span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>Dashboard</a>
+      <a class="nav-item" href="charts.html"><span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>Charts</a>
+      <a class="nav-item" href="tables.html"><span class="nav-icon"><i class="fa-solid fa-table"></i></span>Tables</a>
+      <div class="nav-section-label">Pages</div>
+      <a class="nav-item" href="profile.html"><span class="nav-icon"><i class="fa-solid fa-user"></i></span>Profile</a>
+      <a class="nav-item active" href="settings.html"><span class="nav-icon"><i class="fa-solid fa-gear"></i></span>Settings</a>
+      <div class="nav-section-label">Auth</div>
+      <a class="nav-item" href="login.html"><span class="nav-icon"><i class="fa-solid fa-right-to-bracket"></i></span>Login</a>
+      <a class="nav-item" href="register.html"><span class="nav-icon"><i class="fa-solid fa-user-plus"></i></span>Register</a>
+      <a class="nav-item" href="404.html"><span class="nav-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>404 Page</a>
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-bell"></i></span>Notifications<span class="nav-badge">4</span></a>
+      <a class="nav-item" href="#"><span class="nav-icon"><i class="fa-solid fa-circle-question"></i></span>Help</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar">AD</div>
+        <div class="user-info">
+          <div class="user-name">Alex Dawson</div>
+          <div class="user-role">Administrator</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-overlay"></div>
+
+  <!-- MAIN -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle"><i class="fa-solid fa-bars"></i></button>
+        <span class="topbar-title">Settings</span>
+        <div class="search-bar">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" placeholder="Search… (Ctrl+K)" />
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn" data-tooltip="Notifications"><i class="fa-solid fa-bell"></i><span class="badge"></span></button>
+        <button class="theme-btn" data-action="toggle-theme"><i class="fa-solid fa-palette"></i><span class="theme-btn-label">Theme</span></button>
+        <div class="dropdown-wrapper">
+          <button class="topbar-btn" data-dropdown="user-menu">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:0.72rem;">AD</div>
+          </button>
+          <div class="dropdown-menu" id="user-menu">
+            <a class="dropdown-item" href="profile.html"><i class="fa-solid fa-user"></i> Profile</a>
+            <a class="dropdown-item" href="settings.html"><i class="fa-solid fa-gear"></i> Settings</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="login.html" style="color:var(--danger)"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <div class="page-header">
+        <h1 class="page-title">Settings</h1>
+        <p class="page-subtitle">Manage your account preferences, security and billing.</p>
+      </div>
+
+      <div class="settings-layout">
+
+        <!-- Settings Nav -->
+        <nav class="settings-nav">
+          <div class="settings-nav-header">Settings</div>
+          <button class="settings-nav-item active" onclick="switchTab('general',this)"><i class="fa-solid fa-user"></i> General</button>
+          <button class="settings-nav-item" onclick="switchTab('security',this)"><i class="fa-solid fa-shield-halved"></i> Security</button>
+          <button class="settings-nav-item" onclick="switchTab('notifications',this)"><i class="fa-solid fa-bell"></i> Notifications</button>
+          <button class="settings-nav-item" onclick="switchTab('appearance',this)"><i class="fa-solid fa-palette"></i> Appearance</button>
+          <button class="settings-nav-item" onclick="switchTab('integrations',this)"><i class="fa-solid fa-plug"></i> Integrations</button>
+          <button class="settings-nav-item" onclick="switchTab('billing',this)"><i class="fa-solid fa-credit-card"></i> Billing</button>
+        </nav>
+
+        <!-- Settings Panels -->
+        <div>
+
+          <!-- ── GENERAL ── -->
+          <div class="settings-panel active" id="tab-general">
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div>
+                  <div class="settings-section-title">Profile Details</div>
+                  <div class="settings-section-sub">Update your name, email and basic info</div>
+                </div>
+              </div>
+              <div class="settings-section-body">
+                <div class="grid-cols-2" style="gap:14px">
+                  <div class="form-group"><label class="form-label">First Name</label><input class="form-control" value="Alex" /></div>
+                  <div class="form-group"><label class="form-label">Last Name</label><input class="form-control" value="Dawson" /></div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Email Address</label>
+                  <div class="input-group"><i class="input-icon fa-solid fa-envelope"></i><input class="form-control" value="admin@nexdash.io" type="email" /></div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Username</label>
+                  <div class="input-group"><i class="input-icon fa-solid fa-at"></i><input class="form-control" value="alexdawson" /></div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Bio</label>
+                  <textarea class="form-control" rows="3">Full-stack developer and dashboard enthusiast. Building tools that make data beautiful.</textarea>
+                </div>
+                <div class="form-group" style="margin-bottom:0">
+                  <label class="form-label">Language</label>
+                  <select class="form-control">
+                    <option selected>English (US)</option>
+                    <option>French</option>
+                    <option>German</option>
+                    <option>Spanish</option>
+                    <option>Japanese</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div class="settings-section-title">Preferences</div>
+              </div>
+              <div class="settings-section-body">
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Compact Sidebar</div><div class="setting-desc">Show icon-only sidebar to maximise screen space.</div></div>
+                  <div class="setting-control"><label class="toggle-switch"><input type="checkbox" /><span class="toggle-slider"></span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">RTL Layout</div><div class="setting-desc">Enable right-to-left layout for Arabic/Hebrew.</div></div>
+                  <div class="setting-control"><label class="toggle-switch"><input type="checkbox" /><span class="toggle-slider"></span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Animations</div><div class="setting-desc">Enable scroll and hover animations across the dashboard.</div></div>
+                  <div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Timezone</div><div class="setting-desc">Used for reporting and scheduled exports.</div></div>
+                  <div class="setting-control">
+                    <select class="form-control" style="max-width:180px;padding-top:6px;padding-bottom:6px">
+                      <option selected>UTC-8 (PST)</option>
+                      <option>UTC (GMT)</option>
+                      <option>UTC+1 (CET)</option>
+                      <option>UTC+5:30 (IST)</option>
+                      <option>UTC+9 (JST)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px">
+              <button class="btn btn-ghost" onclick="NexDash.showToast('Changes discarded','info')">Discard</button>
+              <button class="btn btn-primary" onclick="NexDash.showToast('General settings saved!','success')"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+            </div>
+          </div>
+
+          <!-- ── SECURITY ── -->
+          <div class="settings-panel" id="tab-security">
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Change Password</div><div class="settings-section-sub">Use a strong unique password</div></div>
+              </div>
+              <div class="settings-section-body">
+                <div class="form-group">
+                  <label class="form-label">Current Password</label>
+                  <div class="input-group"><i class="input-icon fa-solid fa-lock"></i><input class="form-control" type="password" placeholder="••••••••" /></div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">New Password</label>
+                  <div class="input-group"><i class="input-icon fa-solid fa-lock"></i><input class="form-control" type="password" placeholder="Min. 8 characters" /></div>
+                </div>
+                <div class="form-group" style="margin-bottom:0">
+                  <label class="form-label">Confirm New Password</label>
+                  <div class="input-group"><i class="input-icon fa-solid fa-lock"></i><input class="form-control" type="password" placeholder="Repeat new password" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Two-Factor Authentication</div><div class="settings-section-sub">Add an extra layer of security</div></div>
+                <span class="badge badge-warning">Disabled</span>
+              </div>
+              <div class="settings-section-body">
+                <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:16px;line-height:1.6">
+                  2FA adds a second verification step when signing in. Enter your code from an authenticator app like Google Authenticator or Authy.
+                </p>
+                <div class="alert alert-warning" style="margin-bottom:16px">
+                  <i class="fa-solid fa-triangle-exclamation"></i>
+                  Enabling 2FA will log you out of all other sessions.
+                </div>
+                <div style="text-align:center">
+                  <div style="width:140px;height:140px;background:var(--bg-primary);border:1px solid var(--border);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:3rem">
+                    📱
+                  </div>
+                  <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px">Scan QR code with your authenticator app then enter the 6-digit code:</p>
+                  <div class="twofa-code">
+                    <input class="twofa-digit" maxlength="1" oninput="moveFocus(this,1)" />
+                    <input class="twofa-digit" maxlength="1" oninput="moveFocus(this,2)" />
+                    <input class="twofa-digit" maxlength="1" oninput="moveFocus(this,3)" />
+                    <input class="twofa-digit" maxlength="1" oninput="moveFocus(this,4)" />
+                    <input class="twofa-digit" maxlength="1" oninput="moveFocus(this,5)" />
+                    <input class="twofa-digit" maxlength="1" oninput="moveFocus(this,6)" />
+                  </div>
+                  <button class="btn btn-primary" onclick="NexDash.showToast('2FA enabled successfully!','success')"><i class="fa-solid fa-shield-halved"></i> Enable 2FA</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Login History</div><div class="settings-section-sub">Recent sign-in activity</div></div>
+              </div>
+              <div class="settings-section-body" style="padding:0">
+                <table style="min-width:unset">
+                  <thead><tr><th>Device</th><th>Location</th><th>Date</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <tr><td style="font-size:0.82rem"><i class="fa-brands fa-chrome" style="color:var(--accent)"></i> Chrome · Mac</td><td style="font-size:0.78rem;color:var(--text-muted)">San Francisco</td><td style="font-size:0.78rem;color:var(--text-muted)">Today</td><td><span class="badge badge-success">Current</span></td></tr>
+                    <tr><td style="font-size:0.82rem"><i class="fa-brands fa-safari"></i> Safari · iPhone</td><td style="font-size:0.78rem;color:var(--text-muted)">New York</td><td style="font-size:0.78rem;color:var(--text-muted)">2 days ago</td><td><span class="badge badge-primary">OK</span></td></tr>
+                    <tr><td style="font-size:0.82rem"><i class="fa-brands fa-firefox"></i> Firefox · Win</td><td style="font-size:0.78rem;color:var(--text-muted)">London</td><td style="font-size:0.78rem;color:var(--text-muted)">5 days ago</td><td><span class="badge badge-primary">OK</span></td></tr>
+                    <tr><td style="font-size:0.82rem"><i class="fa-solid fa-robot" style="color:var(--danger)"></i> Unknown</td><td style="font-size:0.78rem;color:var(--text-muted)">Lagos, NG</td><td style="font-size:0.78rem;color:var(--text-muted)">8 days ago</td><td><span class="badge badge-danger">Blocked</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px">
+              <button class="btn btn-primary" onclick="NexDash.showToast('Password updated!','success')"><i class="fa-solid fa-floppy-disk"></i> Update Password</button>
+            </div>
+          </div>
+
+          <!-- ── NOTIFICATIONS ── -->
+          <div class="settings-panel" id="tab-notifications">
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Email Notifications</div><div class="settings-section-sub">Choose what emails you receive</div></div>
+              </div>
+              <div class="settings-section-body">
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Security Alerts</div><div class="setting-desc">Login from new device, password changes, 2FA events.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div></div>
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Product Updates</div><div class="setting-desc">New features, improvements and changelog.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div></div>
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Weekly Digest</div><div class="setting-desc">A summary of your team's activity every Monday.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div></div>
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Monthly Report</div><div class="setting-desc">Revenue and analytics report on the 1st of each month.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" /><span class="toggle-slider"></span></label></div></div>
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Marketing Emails</div><div class="setting-desc">Promotions, offers and partner announcements.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" /><span class="toggle-slider"></span></label></div></div>
+              </div>
+            </div>
+
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">In-App Notifications</div><div class="settings-section-sub">Control what appears in the notification bell</div></div>
+              </div>
+              <div class="settings-section-body">
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">New Orders</div><div class="setting-desc">Notify when a new order is placed.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div></div>
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Failed Payments</div><div class="setting-desc">Alert on payment failures or declined cards.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div></div>
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Server Alerts</div><div class="setting-desc">CPU, memory or disk threshold breaches.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div></div>
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Team Activity</div><div class="setting-desc">When team members join, leave or update their role.</div></div><div class="setting-control"><label class="toggle-switch"><input type="checkbox" /><span class="toggle-slider"></span></label></div></div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end">
+              <button class="btn btn-primary" onclick="NexDash.showToast('Notification preferences saved!','success')"><i class="fa-solid fa-floppy-disk"></i> Save Preferences</button>
+            </div>
+          </div>
+
+          <!-- ── APPEARANCE ── -->
+          <div class="settings-panel" id="tab-appearance">
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Dashboard Theme</div><div class="settings-section-sub">Select a colour theme — changes apply instantly</div></div>
+              </div>
+              <div class="settings-section-body">
+                <div class="appearance-themes" id="appThemes"></div>
+              </div>
+            </div>
+
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Display Options</div></div>
+              </div>
+              <div class="settings-section-body">
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Font Size</div><div class="setting-desc">Adjust the base font size across the dashboard.</div></div>
+                  <div class="setting-control">
+                    <select class="form-control" style="max-width:140px;padding-top:6px;padding-bottom:6px" onchange="applyFontSize(this.value)">
+                      <option value="14">Small (14px)</option>
+                      <option value="16" selected>Default (16px)</option>
+                      <option value="18">Large (18px)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Sidebar Style</div><div class="setting-desc">Choose between a full or collapsed icon sidebar.</div></div>
+                  <div class="setting-control">
+                    <select class="form-control" style="max-width:140px;padding-top:6px;padding-bottom:6px">
+                      <option selected>Full</option>
+                      <option>Compact</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Card Borders</div><div class="setting-desc">Show or hide the outline borders on cards.</div></div>
+                  <div class="setting-control"><label class="toggle-switch"><input type="checkbox" checked /><span class="toggle-slider"></span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Reduce Motion</div><div class="setting-desc">Disable animations for better accessibility.</div></div>
+                  <div class="setting-control"><label class="toggle-switch"><input type="checkbox" /><span class="toggle-slider"></span></label></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── INTEGRATIONS ── -->
+          <div class="settings-panel" id="tab-integrations">
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Connected Apps</div><div class="settings-section-sub">Manage third-party integrations</div></div>
+                <button class="btn btn-sm btn-primary" onclick="NexDash.showToast('Browse integrations coming soon','info')"><i class="fa-solid fa-plus"></i> Add</button>
+              </div>
+              <div class="settings-section-body">
+                <div class="setting-row">
+                  <div style="display:flex;align-items:center;gap:12px;flex:1">
+                    <div style="width:40px;height:40px;background:#1877f2;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;flex-shrink:0"><i class="fa-brands fa-slack"></i></div>
+                    <div><div class="setting-label">Slack</div><div class="setting-desc">Post alerts and reports to your Slack channels.</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px"><span class="badge badge-success">Connected</span><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Slack disconnected','warning')">Disconnect</button></div>
+                </div>
+                <div class="setting-row">
+                  <div style="display:flex;align-items:center;gap:12px;flex:1">
+                    <div style="width:40px;height:40px;background:#0052cc;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;flex-shrink:0"><i class="fa-brands fa-jira"></i></div>
+                    <div><div class="setting-label">Jira</div><div class="setting-desc">Sync issues and project tasks automatically.</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px"><span class="badge badge-success">Connected</span><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Jira disconnected','warning')">Disconnect</button></div>
+                </div>
+                <div class="setting-row">
+                  <div style="display:flex;align-items:center;gap:12px;flex:1">
+                    <div style="width:40px;height:40px;background:#635bff;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;flex-shrink:0"><i class="fa-brands fa-stripe"></i></div>
+                    <div><div class="setting-label">Stripe</div><div class="setting-desc">Sync payment data and invoices in real time.</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px"><span class="badge badge-success">Connected</span><button class="btn btn-sm btn-ghost">Disconnect</button></div>
+                </div>
+                <div class="setting-row">
+                  <div style="display:flex;align-items:center;gap:12px;flex:1">
+                    <div style="width:40px;height:40px;background:#ea4335;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;flex-shrink:0"><i class="fa-brands fa-google"></i></div>
+                    <div><div class="setting-label">Google Analytics</div><div class="setting-desc">Import traffic and conversion data.</div></div>
+                  </div>
+                  <div><button class="btn btn-sm btn-primary" onclick="NexDash.showToast('Google Analytics connected!','success')"><i class="fa-solid fa-plug"></i> Connect</button></div>
+                </div>
+                <div class="setting-row">
+                  <div style="display:flex;align-items:center;gap:12px;flex:1">
+                    <div style="width:40px;height:40px;background:#111;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;flex-shrink:0"><i class="fa-brands fa-github"></i></div>
+                    <div><div class="setting-label">GitHub</div><div class="setting-desc">Display commit activity and PR status.</div></div>
+                  </div>
+                  <div><button class="btn btn-sm btn-primary" onclick="NexDash.showToast('GitHub connected!','success')"><i class="fa-solid fa-plug"></i> Connect</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── BILLING ── -->
+          <div class="settings-panel" id="tab-billing">
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Current Plan</div></div>
+              </div>
+              <div class="settings-section-body">
+                <div class="plan-current">
+                  <div>
+                    <div class="plan-name">⚡ Pro Plan</div>
+                    <div class="plan-details">$19/month · Renews May 1, 2026 · 1 seat</div>
+                  </div>
+                  <button class="btn btn-sm btn-white" style="background:#fff;color:var(--accent);border:none;font-weight:700" onclick="NexDash.showToast('Manage plan coming soon','info')">Manage Plan</button>
+                </div>
+                <div class="plan-compare">
+                  <div class="plan-option">
+                    <div class="plan-option-name">Free</div>
+                    <div><span class="plan-option-price">$0</span><span class="plan-option-period">/mo</span></div>
+                    <div class="plan-option-features">
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> 5 projects</div>
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> Basic charts</div>
+                      <div class="plan-feature"><i class="fa-solid fa-xmark"></i> API access</div>
+                    </div>
+                  </div>
+                  <div class="plan-option current">
+                    <div class="plan-option-name">Pro ⚡</div>
+                    <div><span class="plan-option-price">$19</span><span class="plan-option-period">/mo</span></div>
+                    <div class="plan-option-features">
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> Unlimited projects</div>
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> All chart types</div>
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> API access</div>
+                    </div>
+                  </div>
+                  <div class="plan-option">
+                    <div class="plan-option-name">Team 🏢</div>
+                    <div><span class="plan-option-price">$49</span><span class="plan-option-period">/mo</span></div>
+                    <div class="plan-option-features">
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> Everything in Pro</div>
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> 10 seats</div>
+                      <div class="plan-feature"><i class="fa-solid fa-check"></i> Priority support</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Payment Method</div></div>
+                <button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Add card coming soon','info')"><i class="fa-solid fa-plus"></i> Add Card</button>
+              </div>
+              <div class="settings-section-body">
+                <div style="display:flex;align-items:center;gap:14px;padding:14px;background:var(--bg-primary);border-radius:var(--radius-sm);border:1px solid var(--border)">
+                  <i class="fa-brands fa-cc-visa" style="font-size:2rem;color:#1a1f71"></i>
+                  <div style="flex:1">
+                    <div style="font-size:0.85rem;font-weight:600;color:var(--text-primary)">Visa ending in 4242</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted)">Expires 08/27</div>
+                  </div>
+                  <span class="badge badge-success">Default</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title">Billing History</div></div>
+                <button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('All invoices exported!','success')"><i class="fa-solid fa-download"></i> Export All</button>
+              </div>
+              <div class="settings-section-body">
+                <div class="invoice-row"><div><div class="invoice-date">Apr 1, 2026</div><div style="font-size:0.72rem;color:var(--text-muted)">Pro Plan · Monthly</div></div><div style="display:flex;align-items:center;gap:12px"><div class="invoice-amount">$19.00</div><span class="badge badge-success">Paid</span><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Invoice downloaded','info')"><i class="fa-solid fa-download"></i></button></div></div>
+                <div class="invoice-row"><div><div class="invoice-date">Mar 1, 2026</div><div style="font-size:0.72rem;color:var(--text-muted)">Pro Plan · Monthly</div></div><div style="display:flex;align-items:center;gap:12px"><div class="invoice-amount">$19.00</div><span class="badge badge-success">Paid</span><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Invoice downloaded','info')"><i class="fa-solid fa-download"></i></button></div></div>
+                <div class="invoice-row"><div><div class="invoice-date">Feb 1, 2026</div><div style="font-size:0.72rem;color:var(--text-muted)">Pro Plan · Monthly</div></div><div style="display:flex;align-items:center;gap:12px"><div class="invoice-amount">$19.00</div><span class="badge badge-success">Paid</span><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Invoice downloaded','info')"><i class="fa-solid fa-download"></i></button></div></div>
+                <div class="invoice-row"><div><div class="invoice-date">Jan 1, 2026</div><div style="font-size:0.72rem;color:var(--text-muted)">Free → Pro Upgrade</div></div><div style="display:flex;align-items:center;gap:12px"><div class="invoice-amount">$19.00</div><span class="badge badge-success">Paid</span><button class="btn btn-sm btn-ghost" onclick="NexDash.showToast('Invoice downloaded','info')"><i class="fa-solid fa-download"></i></button></div></div>
+              </div>
+            </div>
+
+            <!-- Danger zone -->
+            <div class="settings-section danger-zone animate-on-scroll">
+              <div class="settings-section-header">
+                <div><div class="settings-section-title" style="color:var(--danger)"><i class="fa-solid fa-triangle-exclamation"></i> Danger Zone</div><div class="settings-section-sub">These actions are permanent and cannot be undone.</div></div>
+              </div>
+              <div class="settings-section-body">
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Cancel Subscription</div><div class="setting-desc">Your plan will remain active until the end of the billing period.</div></div>
+                  <div class="setting-control"><button class="btn btn-sm btn-ghost" style="border-color:var(--danger);color:var(--danger)" onclick="NexDash.showToast('Subscription cancellation requested','warning')">Cancel Plan</button></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Delete Account</div><div class="setting-desc">Permanently delete your account, all data, and cancel your subscription.</div></div>
+                  <div class="setting-control"><button class="btn btn-sm btn-danger" onclick="NexDash.showToast('Account deletion requires email confirmation','danger')">Delete Account</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- THEME MODAL -->
+<div class="modal-overlay">
+  <div class="theme-picker">
+    <div class="theme-picker-title"><i class="fa-solid fa-palette" style="color:var(--accent)"></i> Choose a Theme</div>
+    <div class="theme-grid"></div>
+    <div class="divider"></div>
+    <div style="font-size:0.72rem;color:var(--text-muted);text-align:center">Theme saved automatically</div>
+  </div>
+</div>
+
+<script src="assets/js/theme-switcher.js"></script>
+<script>
+/* ── Tab switching ── */
+function switchTab(id, btn) {
+  document.querySelectorAll('.settings-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.settings-nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ── Appearance theme tiles ── */
+(function () {
+  const themes = NexDash.THEMES;
+  const grid = document.getElementById('appThemes');
+  const cur = NexDash.getCurrentTheme();
+  themes.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'appearance-theme' + (t.id === cur ? ' active' : '');
+    div.innerHTML = `
+      <div class="at-preview">
+        <div class="at-top" style="background:${t.colors.top}"></div>
+        <div class="at-bottom">
+          <div class="at-bl" style="background:${t.colors.left}"></div>
+          <div class="at-br" style="background:${t.colors.right}"></div>
+        </div>
+      </div>
+      <div class="at-label">${t.name}</div>
+    `;
+    div.addEventListener('click', () => {
+      document.querySelectorAll('.appearance-theme').forEach(d => d.classList.remove('active'));
+      div.classList.add('active');
+      NexDash.applyTheme(t.id);
+      NexDash.showToast(t.name + ' theme applied!', 'success');
+    });
+    grid.appendChild(div);
+  });
+})();
+
+/* ── 2FA digit auto-move ── */
+function moveFocus(el, idx) {
+  if (el.value.length === 1) {
+    const digits = document.querySelectorAll('.twofa-digit');
+    if (idx < digits.length) digits[idx].focus();
+  }
+}
+
+/* ── Font size ── */
+function applyFontSize(size) {
+  document.documentElement.style.fontSize = size + 'px';
+  NexDash.showToast('Font size updated to ' + size + 'px', 'info');
+}
+</script>
+</body>
+</html>
